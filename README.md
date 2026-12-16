@@ -1,5 +1,9 @@
 # ZEMS · 机房环境监测
 
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Release](https://img.shields.io/github/v/release/binbla/Zigbee-Environmental-Monitoring-System)](https://github.com/binbla/Zigbee-Environmental-Monitoring-System/releases)
+
+![](/images/overview.png)
+
 ZEMS 将 Zigbee2MQTT 的多端点环境指标数据存入 PostgreSQL，在同一个 Web 入口提供实时总览、设备层级、历史统计和可编辑机房模型。一个监测点在图上绑定一个位置，温度和湿度分别统计。采集器可以在 Web 停机期间继续写入。
 
 ```text
