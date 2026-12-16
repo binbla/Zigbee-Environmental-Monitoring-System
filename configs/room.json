@@ -1,18 +1,125 @@
 {
-  "version": 2,
-  "room": {"name": "机房", "width": 8, "depth": 6, "height": 3},
-  "objects": [
-    {"id": "door", "kind": "door", "name": "门口", "x": 0.95, "y": 0.05, "z": 0, "width": 1.1, "depth": 0.1, "height": 2.12, "rotation": 0},
-    {"id": "air", "kind": "ac", "name": "空调", "x": 0.22, "y": 3, "z": 1.62, "width": 0.44, "depth": 1.22, "height": 0.47, "rotation": 0},
-    {"id": "switch-01", "kind": "switch", "name": "交换机柜", "x": 2.47, "y": 1.85, "z": 0, "width": 0.82, "depth": 1.16, "height": 1.94, "rotation": 0},
-    {"id": "rack-a02", "kind": "rack", "name": "服务器 A02", "x": 4.0, "y": 1.85, "z": 0, "width": 0.82, "depth": 1.16, "height": 1.94, "rotation": 0},
-    {"id": "rack-a03", "kind": "rack", "name": "服务器 A03", "x": 5.53, "y": 1.85, "z": 0, "width": 0.82, "depth": 1.16, "height": 1.94, "rotation": 0},
-    {"id": "rack-b01", "kind": "rack", "name": "服务器 B01", "x": 2.47, "y": 4.08, "z": 0, "width": 0.82, "depth": 1.16, "height": 1.94, "rotation": 0},
-    {"id": "rack-b02", "kind": "rack", "name": "服务器 B02", "x": 4.0, "y": 4.08, "z": 0, "width": 0.82, "depth": 1.16, "height": 1.94, "rotation": 0},
-    {"id": "rack-b03", "kind": "rack", "name": "服务器 B03", "x": 5.53, "y": 4.08, "z": 0, "width": 0.82, "depth": 1.16, "height": 1.94, "rotation": 0}
-  ],
+  "room": {
+    "name": "机房",
+    "depth": 6,
+    "width": 8,
+    "height": 4
+  },
   "probes": [
-    {"id": "door-probe", "name": "门口上方", "channel_id": null, "x": 0.95, "y": 0.27, "z": 2.35},
-    {"id": "air-probe", "name": "空调上方", "channel_id": null, "x": 0.30, "y": 3, "z": 2.35}
-  ]
+    {
+      "x": 0.95,
+      "y": 0.27,
+      "z": 2.35,
+      "id": "door-probe",
+      "name": "门口上方",
+      "channel_id": 1
+    },
+    {
+      "x": 0.47,
+      "y": 4.65,
+      "z": 1,
+      "id": "probe-0240d947",
+      "name": "新布点",
+      "channel_id": 2
+    }
+  ],
+  "objects": [
+    {
+      "x": 0.95,
+      "y": 0.05,
+      "z": 0,
+      "id": "door",
+      "kind": "door",
+      "name": "门口",
+      "depth": 0.1,
+      "width": 1.1,
+      "height": 2.12,
+      "rotation": 0
+    },
+    {
+      "x": 0.5,
+      "y": 3,
+      "z": 0,
+      "id": "air",
+      "kind": "ac",
+      "name": "空调",
+      "depth": 2,
+      "width": 1,
+      "height": 2,
+      "rotation": 0
+    },
+    {
+      "x": 2.47,
+      "y": 1.85,
+      "z": 0,
+      "id": "switch-01",
+      "kind": "switch",
+      "name": "交换机柜",
+      "depth": 1.16,
+      "width": 0.82,
+      "height": 1.94,
+      "rotation": 0
+    },
+    {
+      "x": 4,
+      "y": 1.85,
+      "z": 0,
+      "id": "rack-a02",
+      "kind": "rack",
+      "name": "服务器 A02",
+      "depth": 1.16,
+      "width": 0.82,
+      "height": 1.94,
+      "rotation": 0
+    },
+    {
+      "x": 5.53,
+      "y": 1.85,
+      "z": 0,
+      "id": "rack-a03",
+      "kind": "rack",
+      "name": "服务器 A03",
+      "depth": 1.16,
+      "width": 0.82,
+      "height": 1.94,
+      "rotation": 0
+    },
+    {
+      "x": 2.47,
+      "y": 4.08,
+      "z": 0,
+      "id": "rack-b01",
+      "kind": "rack",
+      "name": "服务器 B01",
+      "depth": 1.16,
+      "width": 0.82,
+      "height": 1.94,
+      "rotation": 0
+    },
+    {
+      "x": 4,
+      "y": 4.08,
+      "z": 0,
+      "id": "rack-b02",
+      "kind": "rack",
+      "name": "服务器 B02",
+      "depth": 1.16,
+      "width": 0.82,
+      "height": 1.94,
+      "rotation": 0
+    },
+    {
+      "x": 5.53,
+      "y": 4.08,
+      "z": 0,
+      "id": "rack-b03",
+      "kind": "rack",
+      "name": "服务器 B03",
+      "depth": 1.16,
+      "width": 0.82,
+      "height": 1.94,
+      "rotation": 0
+    }
+  ],
+  "version": 2
 }

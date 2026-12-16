@@ -16,37 +16,37 @@ SHT40 → ESP32-H2 → Coordinator → Zigbee2MQTT → Mosquitto
 
 下面以 **Arch Linux x86_64 单机部署**为例。第一次搭建建议先接一颗 SHT40，看到持续上报后再增加测点。已有 Zigbee 网络的用户可以从第 4 步检查 MQTT 消息，已经能收到带端点后缀的 JSON 时直接进入第 5 步。
 
-平台与固件分别维护。本仓库包含 Web 控制台、采集器和数据库迁移。ESP-IDF 工程及 Zigbee2MQTT 转换器由 [binbla 的 ZEMS 固件仓库](https://github.com/binbla/Zigbee-Environmental-Monitoring-System) 管理。根目录的 `firmware/` 由 Git 忽略，可按下文单独克隆。以下步骤使用同一份固件和转换器。
+平台与固件分别维护。本仓库包含 Web 控制台、采集器和数据库迁移。ESP-IDF 工程及 Zigbee2MQTT 转换器由 [binbla 的 ZEMS 固件仓库](https://github.com/binbla/Zigbee-Environmental-Monitoring-System-Firmware) 管理。根目录的 `firmware/` 由 Git 忽略，可按下文单独克隆。以下步骤使用同一份固件和转换器。
 
 ### 1. 采购清单
 
-| 物品 | 起步数量 | 选型要点 |
-| --- | ---: | --- |
-| Waveshare ESP32-H2-Zero | 1 | 已验证 4 MB Flash 版本，板载 USB Type-C 可烧录、供电和查看日志 |
-| SHT40 温湿度模块 | 1 | 选择引出 SDA、SCL、VDD 和 GND 的 3.3 V I²C 模块。需要两个独立位置时可再接一颗 |
-| ZBM-MG24 USB 协调器 | 1 | 选已刷 Zigbee Coordinator 固件的版本。现场验证组合为 EmberZNet 7.4.5.0 和 Zigbee2MQTT 2.14.4 |
-| USB 数据线、短跳线、排针和稳定电源 | 各按需 | USB 线须支持数据传输。节点部署后持续供电 |
-| Linux 主机 | 1 | 提供协调器 USB 接口，运行 Mosquitto、Zigbee2MQTT、ZEMS，PostgreSQL 也可部署到其他服务器 |
+| 物品                               | 起步数量 | 选型要点                                                                                     |
+| ---------------------------------- | -------: | -------------------------------------------------------------------------------------------- |
+| Waveshare ESP32-H2-Zero            |        1 | 已验证 4 MB Flash 版本，板载 USB Type-C 可烧录、供电和查看日志                               |
+| SHT40 温湿度模块                   |        1 | 选择引出 SDA、SCL、VDD 和 GND 的 3.3 V I²C 模块。需要两个独立位置时可再接一颗                |
+| ZBM-MG24 USB 协调器                |        1 | 选已刷 Zigbee Coordinator 固件的版本。现场验证组合为 EmberZNet 7.4.5.0 和 Zigbee2MQTT 2.14.4 |
+| USB 数据线、短跳线、排针和稳定电源 |   各按需 | USB 线须支持数据传输。节点部署后持续供电                                                     |
+| Linux 主机                         |        1 | 提供协调器 USB 接口，运行 Mosquitto、Zigbee2MQTT、ZEMS，PostgreSQL 也可部署到其他服务器      |
 
 ### 2. 连接硬件
 
 断电后按表接线。两颗传感器使用相同地址时分别接两组引脚。同一组引脚上各传感器的 I²C 地址必须唯一。每组引脚在 ZEMS 中对应一个监测点。
 
-| SHT40 | 第一个监测点（首颗 EP1） | 第二个监测点（首颗 EP33） |
-| --- | --- | --- |
-| VDD / VCC | 3V3 | 3V3 |
-| GND | GND | GND |
-| SDA | GPIO0 | GPIO4 |
-| SCL | GPIO1 | GPIO5 |
+| SHT40     | 第一个监测点（首颗 EP1） | 第二个监测点（首颗 EP33） |
+| --------- | ------------------------ | ------------------------- |
+| VDD / VCC | 3V3                      | 3V3                       |
+| GND       | GND                      | GND                       |
+| SDA       | GPIO0                    | GPIO4                     |
+| SCL       | GPIO1                    | GPIO5                     |
 
-检查模块是否带上拉。没有上拉的短线接法可将 SDA、SCL 各通过一只 4.7 kΩ 电阻接至 3.3 V。接好传感器后，把 ESP32-H2-Zero 接到烧录电脑，ZBM-MG24 接到运行 Zigbee2MQTT 的主机。两者可以使用同一台电脑。详细接线见[固件说明](https://github.com/binbla/Zigbee-Environmental-Monitoring-System#接线)。
+检查模块是否带上拉。没有上拉的短线接法可将 SDA、SCL 各通过一只 4.7 kΩ 电阻接至 3.3 V。接好传感器后，把 ESP32-H2-Zero 接到烧录电脑，ZBM-MG24 接到运行 Zigbee2MQTT 的主机。两者可以使用同一台电脑。详细接线见[固件说明](https://github.com/binbla/Zigbee-Environmental-Monitoring-System-Firmware#接线)。
 
 ### 3. 烧录 ESP32-H2
 
 安装并激活 ESP-IDF 6.2.0，在平台仓库根目录执行以下命令。如果已有固件工作副本，直接进入其目录。可通过插拔 ESP 板前后对比串口列表确认烧录端口。示例中的 /dev/ttyACM0 仅指 ESP 开发板。[ESP-IDF 入门文档](https://docs.espressif.com/projects/esp-idf/en/stable/esp32h2/get-started/)
 
 ```bash
-git clone https://github.com/binbla/Zigbee-Environmental-Monitoring-System.git firmware/zems_esp32_h2_zero
+git clone https://github.com/binbla/Zigbee-Environmental-Monitoring-System-Firmware.git firmware/zems_esp32_h2_zero
 cd firmware/zems_esp32_h2_zero
 ls -l /dev/serial/by-id/
 idf.py --version
@@ -55,7 +55,7 @@ idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 ```
 
-首次构建会下载锁定的组件。若无法进入烧录模式，按住 BOOT，按一下 RESET，再松开 BOOT。看到采样日志后按 Ctrl+] 退出监控，回到平台仓库根目录。蓝灯慢闪表示正在搜索网络。普通 RESET 保留配网信息。[固件构建与状态灯说明](https://github.com/binbla/Zigbee-Environmental-Monitoring-System#构建与烧录)
+首次构建会下载锁定的组件。若无法进入烧录模式，按住 BOOT，按一下 RESET，再松开 BOOT。看到采样日志后按 Ctrl+] 退出监控，回到平台仓库根目录。蓝灯慢闪表示正在搜索网络。普通 RESET 保留配网信息。[固件构建与状态灯说明](https://github.com/binbla/Zigbee-Environmental-Monitoring-System-Firmware#构建与烧录)
 
 ```bash
 cd ../..
@@ -105,7 +105,7 @@ advanced:
   ext_pan_id: GENERATE
 ```
 
-安装固件仓库附带的 [zems-zed.mjs](https://github.com/binbla/Zigbee-Environmental-Monitoring-System/blob/main/zigbee2mqtt/zems-zed.mjs)。转换器根据端点输出温度和湿度，配网时设置测量上报。外部 JavaScript 在网关进程内执行，使用已核对的版本。以下命令从平台仓库根目录运行。[外部转换器文档](https://www.zigbee2mqtt.io/advanced/more/external_converters.html)
+安装固件仓库附带的 [zems-zed.mjs](https://github.com/binbla/Zigbee-Environmental-Monitoring-System-Firmware/blob/main/zigbee2mqtt/zems-zed.mjs)。转换器根据端点输出温度和湿度，配网时设置测量上报。外部 JavaScript 在网关进程内执行，使用已核对的版本。以下命令从平台仓库根目录运行。[外部转换器文档](https://www.zigbee2mqtt.io/advanced/more/external_converters.html)
 
 ```bash
 sudo install -d -o zigbee2mqtt -g zigbee2mqtt -m 750 /var/lib/zigbee2mqtt/external_converters
@@ -189,12 +189,12 @@ uv run --locked zems web
 
 ## 文档索引
 
-| 想完成的事 | 阅读位置 |
-| --- | --- |
-| 填写连接参数、TLS、反代与 Cookie | [配置手册](configs/README.md) |
-| 修改机柜、绑定门口与空调探头、理解热力图 | [机房布局指南](docs/room-layout.md) |
-| 理解表、索引、时间语义和清理范围 | [数据库设计](docs/database.md) |
-| 修改采集、API 或页面，运行测试，编译发布包 | [开发指南](docs/development.md) |
-| 部署、健康检查、备份、升级、恢复和卸载 | [运维手册](docs/deployment.md) |
+| 想完成的事                                 | 阅读位置                            |
+| ------------------------------------------ | ----------------------------------- |
+| 填写连接参数、TLS、反代与 Cookie           | [配置手册](configs/README.md)       |
+| 修改机柜、绑定门口与空调探头、理解热力图   | [机房布局指南](docs/room-layout.md) |
+| 理解表、索引、时间语义和清理范围           | [数据库设计](docs/database.md)      |
+| 修改采集、API 或页面，运行测试，编译发布包 | [开发指南](docs/development.md)     |
+| 部署、健康检查、备份、升级、恢复和卸载     | [运维手册](docs/deployment.md)      |
 
 历史默认保留七天，通过 configs/zems.env 的 ZEMS_RETENTION_DAYS 调整。Bridge 管理消息用于识别设备和展示状态，尚未开放配网、移除或 OTA 控制。热力视图支持按指标选择三维体积或水平切片。热力颜色表示局部观测和估算，不能替代告警或实测。
