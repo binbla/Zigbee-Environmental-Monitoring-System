@@ -31,7 +31,7 @@ def create_app(settings=None, engine=None, dist=DIST):
     app = FastAPI(title="ZEMS", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.engine = engine
-    app.state.live = live.Live(engine, settings.history_window)
+    app.state.live = live.Live(engine, settings)
     app.state.signin_limit = auth.SignInLimit()
     app.include_router(auth.router)
     app.include_router(routes.router)

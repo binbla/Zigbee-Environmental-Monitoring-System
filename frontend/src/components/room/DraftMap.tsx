@@ -1,6 +1,6 @@
 import { useRef, type PointerEvent } from 'react'
 import { LocateFixed } from 'lucide-react'
-import type { Layout, Probe, RoomItem } from './model'
+import { renderedItem, type Layout, type Probe, type RoomItem } from './model'
 
 interface Drag {
   id: string
@@ -45,7 +45,7 @@ export default function DraftMap({layout, scope, selected, select, move}: {
   }
 
   return <div className="draft-wrap"><div ref={panel} className="draft-plan" aria-label="布局拖动预览">
-    {objects.map(item => {
+    {objects.map(renderedItem).map(item => {
       const styling = {
         left: 100 * item.x / room.width + '%', top: 100 * (1 - item.y / room.depth) + '%',
         width: 100 * item.width / room.width + '%', height: 100 * item.depth / room.depth + '%',

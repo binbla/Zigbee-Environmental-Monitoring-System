@@ -9,6 +9,7 @@ const legacy: Record<string, MetricDefinition> = {
 }
 
 export function normalizeSnapshot(snapshot: Snapshot) {
+  snapshot.metric_stale_seconds ??= 90 // Web versions before configurable freshness
   if (snapshot.catalog) return snapshot
   snapshot.catalog = Object.values(legacy)
   for (const device of snapshot.devices) for (const channel of device.channels) {

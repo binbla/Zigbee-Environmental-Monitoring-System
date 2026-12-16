@@ -4,7 +4,7 @@ import { Line, OrbitControls } from '@react-three/drei'
 import { CanvasTexture, DoubleSide, OrthographicCamera, SRGBColorSpace, Vector3 } from 'three'
 import type { RoomViewProps } from './FloorPlan'
 import { ProbeLabel } from './ProbeLabel'
-import { freshReadings, type Dimensions, type Position, type RenderMode, type RoomItem } from './model'
+import { freshReadings, renderedItem, type Dimensions, type Position, type RenderMode, type RoomItem } from './model'
 import { paintHeat, type Field } from './heatmap/field'
 import HeatVolume from './heatmap/HeatVolume'
 
@@ -132,7 +132,8 @@ function ProjectLabels({annotations, elements}: {
 
 export default function RoomScene(props: RoomViewProps & {reset: number}) {
   const {layout, mode, values, display, field, height, volume, opacity, reset, now} = props
-  const {room, objects, probes} = layout
+  const {room, probes} = layout
+  const objects = layout.objects.map(renderedItem)
   const elements = useMemo(() => new Map<string, HTMLDivElement>(), [])
   const annotations: Annotation[] = []
   if (display.names) for (const item of objects) {

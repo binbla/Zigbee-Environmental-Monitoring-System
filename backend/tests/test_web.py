@@ -157,3 +157,34 @@ def test_configured_history_range(console):
         assert console.get("/api/v1/snapshot").json()["retention_days"] == days
         data = console.get("/api/v1/history?period=all").json()
         assert datetime.fromisoformat(data["to"]) - datetime.fromisoformat(data["from"]) == timedelta(days=days)
+
+
+def test_status_windows_and_availability(console, database):
+    assert login(console, "viewer").is_success
+    settings = console.app.state.settings
+    settings.device_offline_seconds = 300
+    settings.metric_stale_seconds = 30
+    earlier = datetime.now(timezone.utc) - timedelta(seconds=120)
+    with database.begin() as conn:
+        conn.execute(m.devices.update().values(last_received_at=earlier))
+        conn.execute(m.latest.update().values(received_at=earlier, observed_at=earlier))
+    data = console.get("/api/v1/snapshot").json()
+    assert data["totals"]["online"] == 1
+    assert data["metric_stale_seconds"] == 30
+    assert data["ambient"]["temperature"] is None
+
+    settings.metric_stale_seconds = 300
+    with console.websocket_connect("/api/v1/live", headers=ORIGIN) as socket:
+        data = socket.receive_json()["data"]
+        assert data["metric_stale_seconds"] == 300
+        assert data["ambient"]["temperature"] == 24.5
+
+    settings.device_offline_seconds = 60
+    assert console.get("/api/v1/snapshot").json()["totals"]["offline"] == 1
+    source = Input(database)
+    source.send("bridge/state", {"state": "online"})
+    source.send(f"{ALIAS}/availability", {"state": "online"})
+    settings.prefer_availability = True
+    assert console.get("/api/v1/snapshot").json()["totals"]["online"] == 1
+    settings.prefer_availability = False
+    assert console.get("/api/v1/snapshot").json()["totals"]["offline"] == 1

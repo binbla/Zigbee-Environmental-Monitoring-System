@@ -31,3 +31,10 @@ def test_invalid_database_does_not_log_secret():
 def test_distribution_layout_has_no_site_bindings():
     room = Layout.model_validate_json((CONFIGS / "room.json").read_bytes())
     assert all(probe.channel_id is None for probe in room.probes)
+
+
+@pytest.mark.parametrize("key", ["device_offline_seconds", "metric_stale_seconds", "ws_idle_refresh_seconds"])
+def test_status_intervals_must_be_positive(key):
+    with pytest.raises(ValidationError) as error:
+        Settings(database_url="postgresql+psycopg:///isolated", **{key: 0})
+    assert error.value.errors()[0]["loc"] == (key,)

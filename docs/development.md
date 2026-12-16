@@ -24,9 +24,9 @@ Paho 建立 MQTT 5 持久会话，以 QoS 1 订阅 base_topic/#。单个采集�
 
 设备 Topic 可用 IEEE 或清单中的唯一别名。解析 UTF-8 JSON，拒绝超过 1 MiB、重复键、非有限值与过深结构。采集器每次连接 Broker 时从 metric_catalog 加载定义。temperature_epN 对应 msTemperatureMeasurement，范围 −40 到 125 °C。humidity_epN 对应 msRelativeHumidity，范围 0 到 100 % RH。co2_epN 对应 msCO2，按 ppm 接收。Cluster 信息取自 Bridge 清单，转换后的 JSON 字段表达测量含义。get、set 与不支持的管理消息被排除。Bridge 接收 devices、state、info、health、event 和允许的 response 摘要，过滤凭据与网络备份。详情见[数据库设计](database.md)。
 
-设备在线推断先看 Bridge，Bridge 未在线时返回 unknown。在线时优先使用不早于最近通信的 availability，否则按 90 秒通信窗口判断。环境均值仅使用在线、活动、近 90 秒且非 retained 的有效读数。新设备没有可靠状态时保留未知。
+设备在线推断先看 Bridge，Bridge 未在线时返回 unknown。在线时默认优先使用（ZEMS_PREFER_AVAILABILITY）不早于最近通信的 availability，否则按 ZEMS_DEVICE_OFFLINE_SECONDS（默认 90 秒）的通信窗口判断。环境均值仅使用在线、活动、ZEMS_METRIC_STALE_SECONDS（默认 90 秒）内收到且非 retained 的有效读数。新设备没有可靠状态时保留未知。
 
-最新值、设备层级、来源状态、会话与房间布局的语句级触发器在事务提交后发出 zems_changed。Web 进程通过独立 psycopg 连接 LISTEN，约 200 ms 合并通知，每连接只排队一份最新快照。空闲 20 秒刷新并校验会话。浏览器 1–15 秒退避重连。历史仍走 HTTP，通知丢失可用完整快照恢复。前端按需加载 ECharts、机房模型与编辑器。
+最新值、设备层级、来源状态、会话与房间布局的语句级触发器在事务提交后发出 zems_changed。Web 进程通过独立 psycopg 连接 LISTEN，约 200 ms 合并通知，每连接只排队一份最新快照。空闲达到 ZEMS_WS_IDLE_REFRESH_SECONDS（默认 20 秒）时刷新并校验会话。浏览器 1–15 秒退避重连。历史仍走 HTTP，通知丢失可用完整快照恢复。前端按需加载 ECharts、机房模型与编辑器。
 
 ## HTTP 与 WebSocket
 
@@ -36,7 +36,7 @@ Paho 建立 MQTT 5 持久会话，以 QoS 1 订阅 base_topic/#。单个采集�
 | --- | --- | --- |
 | POST /auth/login | username、password | 用户名、角色和会话 Cookie |
 | GET /auth/me，POST /auth/logout | 当前 Cookie | 用户信息或退出结果 |
-| GET /snapshot | 无 | generated_at、retention_days、room_revision、bridge、totals、ambient、devices 嵌套树 |
+| GET /snapshot | 无 | generated_at、retention_days、metric_stale_seconds、room_revision、bridge、totals、ambient、devices 嵌套树 |
 | GET /history | period 取 15m、1h、6h、24h、7d、30d、all（完整保留期），默认 1h。或成对指定带时区的 start、end。可选 device_id、channel_id、sensor_id、statistics | from、to、bucket_seconds、truncated、series |
 | PATCH /resources/{kind}/{resource_id} | kind 为 devices、channels。name 最长 80，channels 另有 description 最长 400，传 null 清空 | id 和 name |
 | GET /room，PUT /room | 写入 revision 和 layout | 已保存的 revision 与 layout |

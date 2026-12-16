@@ -5,6 +5,7 @@ import pytest
 import sqlalchemy as sa
 
 from zems import models as m
+from zems.config import Settings
 from zems.ingest import Ingestor
 from zems.protocol import Packet
 
@@ -147,7 +148,7 @@ def test_new_catalog_row_drives_discovery_filtering_and_history(database):
     source.send("bridge/devices", devices)
     source.send(ALIAS, {"illuminance_ep1": -2, "co2_ep1": 680})
     with database.connect() as conn:
-        view = snapshot(conn, timedelta(days=1))
+        view = snapshot(conn, Settings(database_url="postgresql+psycopg:///zems_test", retention_days=1))
         assert view["ambient"] == {"illuminance": 350}
         assert view["catalog"][0]["scale_max"] == 1000
         result = history(conn, source.now - timedelta(seconds=1), source.now + timedelta(seconds=1), 3)

@@ -4,12 +4,11 @@ from datetime import datetime, timezone
 import sqlalchemy as sa
 
 from ... import models as m
+from ...config import Settings
 from .sources import primary_metrics
 
 
-
-
-def snapshot(connection, window):
+def snapshot(connection, settings: Settings):
     now = datetime.now(timezone.utc)
     catalog = {row["key"]: dict(row) for row in connection.execute(
         sa.select(m.catalog).order_by(m.catalog.c.sort_order, m.catalog.c.key)
@@ -37,7 +36,7 @@ def snapshot(connection, window):
     recent = (
         sa.select(m.latest)
         .distinct(m.latest.c.metric_id)
-        .where(m.latest.c.observed_at >= now - window)
+        .where(m.latest.c.observed_at >= now - settings.history_window)
         .order_by(
             m.latest.c.metric_id, m.latest.c.quality == "retained_snapshot",
             m.latest.c.observed_at.desc(), m.latest.c.received_at.desc(),
@@ -71,10 +70,10 @@ def snapshot(connection, window):
         stated = availability.get(device["ieee_address"])
         status = "unknown"
         if bridge.get("state") == "online":
-            if stated and (seen is None or stated.received_at >= seen):
+            if settings.prefer_availability and stated and (seen is None or stated.received_at >= seen):
                 status = stated.value.get("state", "unknown")
             elif seen is not None:
-                status = "online" if (now - seen).total_seconds() <= 90 else "offline"
+                status = "online" if (now - seen).total_seconds() <= settings.device_offline_seconds else "offline"
         registered = registry.get(device["ieee_address"])
         device.update(
             status=status, channels=by_device[device["id"]],
@@ -91,7 +90,7 @@ def snapshot(connection, window):
                         if not metric["primary"]:
                             continue
                         received = metric["received_at"]
-                        if received and (now - received).total_seconds() <= 90 and metric["quality"] != "retained_snapshot":
+                        if received and (now - received).total_seconds() <= settings.metric_stale_seconds and metric["quality"] != "retained_snapshot":
                             samples[metric["measurement_type"]].append(metric["value"])
 
     options = connection.execute(sa.select(m.source_state.c.value).where(
@@ -100,7 +99,8 @@ def snapshot(connection, window):
     active = {metric["measurement_type"] for group in metrics.values() for metric in group if metric["primary"]}
     return {
         "catalog": [entry for key, entry in catalog.items() if key in active],
-        "generated_at": now, "retention_days": window.days,
+        "generated_at": now, "retention_days": settings.retention_days,
+        "metric_stale_seconds": settings.metric_stale_seconds,
         "room_revision": connection.scalar(sa.select(m.room_layouts.c.revision).where(
             m.room_layouts.c.slug == "main",
         )) or 0,

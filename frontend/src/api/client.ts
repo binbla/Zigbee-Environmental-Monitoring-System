@@ -64,6 +64,7 @@ export interface Snapshot {
   catalog: MetricDefinition[]
   generated_at: string
   retention_days: number
+  metric_stale_seconds: number
   room_revision: number
   bridge: {state: Status; version: string | null}
   totals: Record<Status | 'devices' | 'channels' | 'sensors', number>

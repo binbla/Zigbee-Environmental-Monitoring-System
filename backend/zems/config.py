@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     web_port: int = Field(default=8765, ge=1, le=65535)
     web_origin: str | None = None
     secure_cookie: bool = False
+    prefer_availability: bool = True
+    device_offline_seconds: int = Field(default=90, ge=1)
+    metric_stale_seconds: int = Field(default=90, ge=1)
+    ws_idle_refresh_seconds: int = Field(default=20, ge=1, le=86400)
 
     @field_validator("mqtt_base_topic")
     @classmethod

@@ -127,7 +127,7 @@ def test_catalog_co2_through_broker(database, broker):
         wait_for(lambda: collector.ingestor.counts["telemetry"] == 1)
         send(ALIAS, {"co2_ep1": -3})
     with database.connect() as conn:
-        current = snapshot(conn, settings.history_window)
+        current = snapshot(conn, settings)
         assert current["ambient"]["co2"] == 620
         assert [row["key"] for row in current["catalog"]] == ["temperature", "humidity", "co2"]
         end = datetime.now(timezone.utc)

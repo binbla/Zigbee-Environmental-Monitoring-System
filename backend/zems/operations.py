@@ -30,6 +30,8 @@ def check():
         name, schema = conn.execute(sa.text("select current_database(), current_schema()")).one()
         print(f"PostgreSQL {name} / {schema} OK")
     print(f"历史保留 {settings.retention_days} 天")
+    print(f"优先使用 availability {settings.prefer_availability}，节点超时 {settings.device_offline_seconds} 秒，"
+          f"读数有效期 {settings.metric_stale_seconds} 秒，WebSocket 空闲刷新 {settings.ws_idle_refresh_seconds} 秒")
     print(settings.web_origin or f"http://{settings.web_host}:{settings.web_port}")
 
 

@@ -38,6 +38,12 @@ ZEMS_DATABASE_URL='postgresql+psycopg://zems:REPLACE_ME@db.example.org:5432/zems
 | ZEMS_WEB_PORT | 8765 | HTTP 和 WebSocket 共用的端口，1–65535。 |
 | ZEMS_WEB_ORIGIN | 未设置 | 默认从请求协议和 Host 计算。使用反代时填写浏览器 Origin，含协议、域名及非默认端口，无路径。 |
 | ZEMS_SECURE_COOKIE | false | HTTPS 下打开。纯 HTTP 下开启可能导致登录后无法保持会话。 |
+| ZEMS_PREFER_AVAILABILITY | true | Bridge 在线时优先采用不早于最近通信的 availability。设为 false 忽略该状态，按通信时间判断。 |
+| ZEMS_DEVICE_OFFLINE_SECONDS | 90 | 正整数。按通信时间判断时，距最近有效通信超过此秒数为离线，无记录为未知。 |
+| ZEMS_METRIC_STALE_SECONDS | 90 | 正整数。按接收时间计算的读数有效秒数，总览均值和热力图共用。 |
+| ZEMS_WS_IDLE_REFRESH_SECONDS | 20 | 1–86400 秒。无事件时重新计算并推送快照，同时检查登录会话。 |
+
+Bridge 未在线时节点始终为未知。默认优先的 availability 没有独立超时，因此节点可能在线而读数已过期。上述四项由 Web 进程读取，修改后重启 Web 并刷新页面即可。
 
 ## 其他文件与开发变量
 

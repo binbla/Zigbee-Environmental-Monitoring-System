@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Download, Plus, Save, Trash2, Upload, X } from 'lucide-react'
 import { api } from '../../api/client'
 import DraftMap from './DraftMap'
-import { kindNames, type ItemKind, type Layout, type Position, type Reading, type RoomItem, type Rotation, type SavedRoom } from './model'
+import { kindNames, renderedItem, type ItemKind, type Layout, type Position, type Reading, type RoomItem, type Rotation, type SavedRoom } from './model'
 
 type Tab = 'room' | 'objects' | 'probes' | 'json'
 const tabs: {key: Tab; title: string}[] = [
@@ -10,6 +10,7 @@ const tabs: {key: Tab; title: string}[] = [
   {key: 'probes', title: '监测点'}, {key: 'json', title: 'JSON'},
 ]
 const axes = [{key: 'x', title: 'X · 左右'}, {key: 'y', title: 'Y · 纵深'}, {key: 'z', title: 'Z · 高度'}] as const
+const fanSizes = [{key: 'width', title: '直径'}, {key: 'depth', title: '厚度'}] as const
 const sizes = [{key: 'width', title: '宽度'}, {key: 'depth', title: '深度'}, {key: 'height', title: '高度'}] as const
 
 function Numeric({label, value, change}: {label: string; value: number; change: (value: number) => void}) {
@@ -53,7 +54,7 @@ export default function RoomEditor({record, readings, close, saved}: {
     const id = 'object-' + crypto.randomUUID().slice(0, 8)
     const sizes = {
       rack: [.8, .95, 1.9], switch: [.8, .95, 1.9], door: [1, .1, 2.1], ac: [.9, .35, .45],
-      desk: [1.4, .7, .75], chair: [.55, .55, .9], kvm_cart: [.6, .55, 1.55], fan: [.55, .4, 1.25],
+      desk: [1.4, .7, .75], chair: [.55, .55, .9], kvm_cart: [.6, .55, 1.55], fan: [.55, .12, .55],
     }
     const [width, depth, height] = sizes[newKind]
     const item: RoomItem = {
@@ -128,7 +129,7 @@ export default function RoomEditor({record, readings, close, saved}: {
           <div className="room-input-grid"><label>名称<input required maxLength={50} value={object.name} onChange={event =>
             setLayout(value => ({...value, objects: value.objects.map(item => item.id === objectId ? {...item, name: event.target.value} : item)}))}/></label>
             <label>类型<select value={object.kind} onChange={event => setLayout(value => ({...value, objects: value.objects.map(item =>
-              item.id === objectId ? {...item, kind: event.target.value as ItemKind} : item)}))}>
+              item.id === objectId ? renderedItem({...item, kind: event.target.value as ItemKind}) : item)}))}>
               {Object.entries(kindNames).map(([kind, name]) => <option key={kind} value={kind}>{name}</option>)}</select></label>
             <label>旋转<select value={object.rotation} onChange={event => setLayout(value => ({...value, objects: value.objects.map(item =>
               item.id === objectId ? {...item, rotation: Number(event.target.value) as Rotation} : item)}))}>
@@ -136,9 +137,10 @@ export default function RoomEditor({record, readings, close, saved}: {
           </div>
           <Positions item={object} change={partial => setLayout(value => ({...value, objects: value.objects.map(item =>
             item.id === objectId ? {...item, ...partial} : item)}))}/>
-          <div className="room-input-grid">{sizes.map(({key, title}) => <Numeric key={key} label={title} value={object[key]}
+          <div className="room-input-grid">{(object.kind === 'fan' ? fanSizes : sizes).map(({key, title}) => <Numeric key={key} label={title} value={renderedItem(object)[key]}
             change={number => setLayout(value => ({...value, objects: value.objects.map(item =>
-              item.id === objectId ? {...item, [key]: number} : item)}))}/>)}</div>
+              item.id !== objectId ? item : item.kind === 'fan' && key === 'width'
+                ? {...item, width: number, height: number} : {...item, [key]: number})}))}/>)}</div>
           <button type="button" className="secondary room-remove" onClick={() => {
             const remaining = layout.objects.filter(item => item.id !== objectId)
             setLayout({...layout, objects: remaining}); setObjectId(remaining[0]?.id || '')

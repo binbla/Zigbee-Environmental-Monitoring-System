@@ -1,3 +1,4 @@
+import { DoubleSide } from 'three'
 import { Block } from './Block'
 import type { ItemKind } from './model'
 
@@ -16,7 +17,7 @@ function legs(top: number, offset = .39): Part[] {
   })))
 }
 
-const parts: Record<FurnitureKind, Part[]> = {
+const parts: Record<Exclude<FurnitureKind, 'fan'>, Part[]> = {
   desk: [...legs(.93), {size: [1, .07, 1], position: [0, .965, 0], accent: true}],
   chair: [
     ...legs(.49, .34),
@@ -32,31 +33,36 @@ const parts: Record<FurnitureKind, Part[]> = {
     {size: [.95, .045, .78], position: [0, .65, .07], accent: true},
     {size: [.85, .27, .09], position: [0, .865, -.19], accent: true},
   ],
-  fan: [
-    {size: [.82, .06, 1], position: [0, .03, 0]},
-    {size: [.12, .68, .15], position: [0, .36, 0]},
-  ],
+}
+
+function Fan({diameter, depth, glass}: {diameter: number; depth: number; glass: boolean}) {
+  const material = {transparent: glass, opacity: glass ? .65 : 1, depthWrite: !glass}
+  return <group position={[0, diameter / 2, 0]} scale={[diameter, diameter, depth]}>
+    <mesh rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[.47, .47, .85, 64, 1, true]}/>
+      <meshStandardMaterial color="#665098" side={DoubleSide} {...material}/>
+    </mesh>
+    {[-.425, .425].map(z => <mesh key={z} position={[0, 0, z]}>
+      <torusGeometry args={[.47, .03, 12, 64]}/>
+      <meshStandardMaterial color="#c9affe" {...material}/>
+    </mesh>)}
+    {[0, 1, 2, 3, 4].map(index => <group key={index} rotation={[0, 0, index * Math.PI * 2 / 5]}>
+      <mesh position={[0, .24, 0]} rotation={[0, 0, -.3]} scale={[.09, .195, .11]}>
+        <sphereGeometry args={[1, 20, 12]}/>
+        <meshStandardMaterial color="#9773d8" {...material}/>
+      </mesh>
+    </group>)}
+    <mesh rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[.105, .105, 1, 32]}/>
+      <meshStandardMaterial color="#c9affe" {...material}/>
+    </mesh>
+  </group>
 }
 
 export function Furniture({kind, size, glass}: {kind: FurnitureKind; size: Vector; glass: boolean}) {
-  const edge = '#c9affe'
-  const opacity = glass ? .58 : 1
-  const diameter = Math.min(size[0], size[1] * .46)
-  return <>
-    <group scale={size}>
-      {parts[kind].map((part, index) => <Block key={index} size={part.size} position={part.position}
-        opacity={opacity} color={part.accent ? '#665098' : '#343758'} edge={edge}/>)}
-    </group>
-    {kind === 'fan' && <group position={[0, size[1] - diameter / 2, size[2] * .12]}
-      scale={[diameter, diameter, size[2]]}>
-      <mesh>
-        <torusGeometry args={[.46, .04, 8, 32]}/>
-        <meshStandardMaterial color={edge} transparent={glass} opacity={opacity}/>
-      </mesh>
-      {[0, 1, 2].map(index => <group key={index} rotation={[0, 0, index * Math.PI * 2 / 3]}>
-        <Block size={[.17, .36, .07]} position={[0, .23, 0]} color="#665098" opacity={opacity}/>
-      </group>)}
-      <Block size={[.15, .15, .22]} position={[0, 0, .07]} color="#343758" edge={edge} opacity={opacity}/>
-    </group>}
-  </>
+  if (kind === 'fan') return <Fan diameter={size[0]} depth={size[2]} glass={glass}/>
+  return <group scale={size}>
+    {parts[kind].map((part, index) => <Block key={index} size={part.size} position={part.position}
+      opacity={glass ? .58 : 1} color={part.accent ? '#665098' : '#343758'} edge="#c9affe"/>)}
+  </group>
 }

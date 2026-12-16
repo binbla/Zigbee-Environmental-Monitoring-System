@@ -9,6 +9,13 @@ export interface Position { x: number; y: number; z: number }
 export interface RoomItem extends Position {
   id: string; kind: ItemKind; name: string; width: number; depth: number; height: number; rotation: Rotation
 }
+// Older pedestal fans have a height independent of the rotor diameter.
+export function renderedItem(item: RoomItem): RoomItem {
+  if (item.kind !== 'fan' || item.width === item.height) return item
+  const diameter = Math.min(item.width, item.height)
+  return {...item, width: diameter, height: diameter}
+}
+
 export interface Probe extends Position { id: string; name: string; channel_id: number | null }
 export interface Layout { version: 2; room: Dimensions; objects: RoomItem[]; probes: Probe[] }
 export interface SavedRoom { revision: number; layout: Layout }
@@ -18,6 +25,7 @@ export interface Reading {
   device: string
   title: string
   reference: string
+  staleMs: number
   status: Status
   name: string | null
   metrics: Attribute[]
@@ -38,6 +46,7 @@ export function pointReadings(snapshot: Snapshot) {
     values.set(channel.id, {
       channelId: channel.id, name: channel.name, device: deviceName(device), title: channelName(channel),
       reference: endpoints.join(' · '),
+      staleMs: snapshot.metric_stale_seconds * 1000,
       status: device.status,
       metrics: sources.map(source => source.metric),
     })
@@ -49,7 +58,7 @@ export function freshReadings(reading: Reading | undefined, now: string) {
   const fresh = (metric: Attribute | undefined) => !!(
     reading && reading.status === 'online' && metric?.received_at
     && metric.value !== null && metric.quality !== 'retained_snapshot'
-    && Date.parse(now) - Date.parse(metric.received_at) <= 90_000
+    && Date.parse(now) - Date.parse(metric.received_at) <= reading.staleMs
   )
   return new Set(reading?.metrics.filter(fresh).map(metric => metric.measurement_type))
 }

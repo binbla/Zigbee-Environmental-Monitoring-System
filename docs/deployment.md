@@ -16,7 +16,7 @@ CREATE DATABASE zems OWNER zems;
 
 为已有库做可恢复备份，停止旧采集器。检查 Client ID、Web 端口、用户单元名称冲突。按[首页](../README.md)填写[配置](../configs/README.md)后用普通用户安装。不要使用 sudo。安装器先检查配置、下载带哈希的运行依赖和安装本地 wheel，然后连接外接库升级到 head，维护月分区并清除超期数据。成功后复制原生可执行文件，注册并启用服务。输出的入口为回环地址时可用 SSH 转发。主机名绑定为通配符时使用实际主机地址访问。
 
-服务端反代请转发根路径与 /api，保留 Host，支持 /api/v1/live 的 WebSocket Upgrade，将空闲超时设为大于 20 秒。配置 HTTPS 对应的 ZEMS_WEB_ORIGIN 和 ZEMS_SECURE_COOKIE。跨主机 Broker 建议使用 TLS。
+服务端反代请转发根路径与 /api，保留 Host，支持 /api/v1/live 的 WebSocket Upgrade，将空闲超时设为大于 ZEMS_WS_IDLE_REFRESH_SECONDS（默认 20 秒）。配置 HTTPS 对应的 ZEMS_WEB_ORIGIN 和 ZEMS_SECURE_COOKIE。跨主机 Broker 建议使用 TLS。
 
 ## 文件清单
 

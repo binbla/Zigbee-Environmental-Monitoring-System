@@ -25,7 +25,7 @@ class Rename(BaseModel):
 @router.get("/snapshot")
 def read_snapshot(request: Request):
     with request.app.state.engine.connect() as connection:
-        return snapshot(connection.execution_options(isolation_level="REPEATABLE READ"), request.app.state.settings.history_window)
+        return snapshot(connection.execution_options(isolation_level="REPEATABLE READ"), request.app.state.settings)
 
 
 @router.get("/history")
