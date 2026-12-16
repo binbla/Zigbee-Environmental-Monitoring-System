@@ -1,0 +1,9 @@
+[Unit]
+Description=Expire ZEMS history outside the configured retention window
+PartOf=zems.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/zems maintain --retention-only
+UMask=0077
+NoNewPrivileges=yes

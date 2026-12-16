@@ -1,0 +1,1 @@
+../configs/frontend/vite.config.ts

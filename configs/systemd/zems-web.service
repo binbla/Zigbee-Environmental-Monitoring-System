@@ -1,0 +1,10 @@
+[Unit]
+Description=ZEMS web
+PartOf=zems.target
+
+[Service]
+ExecStart=%h/.local/bin/zems web
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes

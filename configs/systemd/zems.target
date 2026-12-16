@@ -1,0 +1,6 @@
+[Unit]
+Description=ZEMS monitoring
+Wants=zems-web.service zems-ingest.service zems-clean.timer
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,90 @@
+# 开发指南
+
+## 快速定位
+
+源码仓库根目录为 uv 项目，发布包仅分发编译后的前端和后端 wheel，二次开发请使用源码。主应用目录为 backend/zems/ 和 frontend/src/。
+
+| 功能 | 后端入口 | 前端入口 |
+| --- | --- | --- |
+| 命令行、配置、升级与维护 | cli.py、config.py、operations.py、db.py、retention.py | 无 |
+| MQTT 5 网络连接、退避、手动 ACK | mqtt.py | 无 |
+| Topic 路由、Bridge 白名单、自动发现 | ingest.py、protocol.py、repository.py | pages/Devices.tsx |
+| 表结构、约束、存储 | models.py、repository.py、backend/migrations | api/client.ts 声明接口类型 |
+| HTTP 服务、登录和权限 | web/app.py、web/auth.py | main.tsx、pages/Login.tsx |
+| 业务改名、总览状态 | web/routes.py、web/queries/snapshot.py | pages/Dashboard.tsx、pages/Devices.tsx、components/Common.tsx |
+| 历史曲线和统计 | web/queries/history.py | hooks/useHistory.ts、pages/HistoryPage.tsx、components/Trends.tsx |
+| 实时链路 | web/live.py、迁移 0003 和 0004 | hooks/useLive.ts |
+| 空间布局 | web/layout.py 校验、web/rooms.py 读写 | components/room 下 RoomPanel、RoomEditor、DraftMap、model.ts、heatmap/、FloorPlan、RoomScene、ProbeLabel |
+| 样式、显示格式和主题 | 无 | styles.css、components/room/room.css、format.ts、main.tsx |
+| 构建和部署 | scripts/launcher.c、build-release.sh、install.sh、uninstall.sh | configs/frontend、frontend/package.json |
+
+## 采集与实时链路
+
+Paho 建立 MQTT 5 持久会话，以 QoS 1 订阅 base_topic/#。单个采集器按包处理，每条消息用一个 SQLAlchemy Core 事务。断开后按 1–30 秒退避。QoS 1 提交后 ACK，事务异常时断开等重投。只有 DUP 标记、会话代次、packet_id 和摘要匹配才跳过。QoS 0 发布遇到断线仍可能丢失。同值连续上报保留。
+
+设备 Topic 可用 IEEE 或清单中的唯一别名。解析 UTF-8 JSON，拒绝超过 1 MiB、重复键、非有限值与过深结构。采集器每次连接 Broker 时从 metric_catalog 加载定义。temperature_epN 对应 msTemperatureMeasurement，范围 −40 到 125 °C。humidity_epN 对应 msRelativeHumidity，范围 0 到 100 % RH。co2_epN 对应 msCO2，按 ppm 接收。Cluster 信息取自 Bridge 清单，转换后的 JSON 字段表达测量含义。get、set 与不支持的管理消息被排除。Bridge 接收 devices、state、info、health、event 和允许的 response 摘要，过滤凭据与网络备份。详情见[数据库设计](database.md)。
+
+设备在线推断先看 Bridge，Bridge 未在线时返回 unknown。在线时优先使用不早于最近通信的 availability，否则按 90 秒通信窗口判断。环境均值仅使用在线、活动、近 90 秒且非 retained 的有效读数。新设备没有可靠状态时保留未知。
+
+最新值、设备层级、来源状态、会话与房间布局的语句级触发器在事务提交后发出 zems_changed。Web 进程通过独立 psycopg 连接 LISTEN，约 200 ms 合并通知，每连接只排队一份最新快照。空闲 20 秒刷新并校验会话。浏览器 1–15 秒退避重连。历史仍走 HTTP，通知丢失可用完整快照恢复。前端按需加载 ECharts、机房模型与编辑器。
+
+## HTTP 与 WebSocket
+
+路径统一加 /api/v1。登录和修改请求使用 application/json，同源请求携带 Origin，浏览器自动管理 HttpOnly、SameSite=Strict 的 zems_session，期限 12 小时。每进程每分钟同地址最多 20 次、同用户名最多 8 次登录尝试。viewer 读取，admin 另可编辑。401 检查登录，403 检查权限和 Origin，404 检查记录，409 重新载入布局，422 检查字段，429 等待限流窗口。
+
+| 方法与路径 | 输入 | 输出 |
+| --- | --- | --- |
+| POST /auth/login | username、password | 用户名、角色和会话 Cookie |
+| GET /auth/me，POST /auth/logout | 当前 Cookie | 用户信息或退出结果 |
+| GET /snapshot | 无 | generated_at、retention_days、room_revision、bridge、totals、ambient、devices 嵌套树 |
+| GET /history | period 取 15m、1h、6h、24h、7d、30d、all（完整保留期），默认 1h。或成对指定带时区的 start、end。可选 device_id、channel_id、sensor_id、statistics | from、to、bucket_seconds、truncated、series |
+| PATCH /resources/{kind}/{resource_id} | kind 为 devices、channels。name 最长 80，channels 另有 description 最长 400，传 null 清空 | id 和 name |
+| GET /room，PUT /room | 写入 revision 和 layout | 已保存的 revision 与 layout |
+| WS /live | Origin 与 Cookie，连接后自动订阅 | type 为 snapshot，realtime 表示通知链路连接状态，data 同总览 |
+
+总览和历史使用 web/queries/sources.py 按监测点、指标类型选择最小活动 Endpoint，快照中的 primary 标识绘图来源。显式查询 sensor_id 可查原始来源。历史按数据库行 ID 过滤，例 `/api/v1/history?sensor_id=1&period=6h&statistics=true`。时间窗左闭右开，自动裁剪至配置的保留期。最多返回 32 个指标，truncated 为真时缩小筛选范围。每个指标按 date_bin 聚合约 360 桶，最小桶宽 3 秒，点为 [桶开始时间, 均值, 最小, 最大, 条数]。统计基于原始观察，包含总数、极值、平均、中位数、总体标准差和快照数。只有存在预期周期、有 reported 覆盖且无未验证快照时才计算缺失率，按生命周期内已占周期数估算。比较使用前一等长区间，受同一保留窗限制。
+
+## 开发、测试和发布
+
+使用 uv、Python 3.14、Node 与 npm，构建发布包还需要 Linux x86_64 的 C 编译器和静态 libc。按[项目首页](../README.md)初始化开发库。开发热更新运行 `npm --prefix frontend run dev`，后端单独运行 `uv run zems web`。运行测试前把 shell 中的测试 URL 指向独立空库。
+
+```bash
+uv sync --locked
+export ZEMS_TEST_DATABASE_URL='postgresql+psycopg:///zems_test'
+uv run --locked pytest -q
+ZEMS_DATABASE_URL="$ZEMS_TEST_DATABASE_URL" uv run zems migrate
+ZEMS_DATABASE_URL="$ZEMS_TEST_DATABASE_URL" uv run alembic -c configs/alembic.ini check
+npm --prefix frontend ci
+npm --prefix frontend run build
+./scripts/build-release.sh
+```
+
+pytest 为各用例建临时 schema 并回收。MQTT 传输测试需要 PATH 中有 mosquitto，自动在临时端口启动独立实例。缺少测试库或 Broker 程序时相关用例跳过。发布脚本执行 npm ci 和生产构建，编译静态 ELF 启动器，在临时目录构建 wheel，用 [uv](https://docs.astral.sh/uv/concepts/projects/sync/) 锁文件导出带哈希的运行依赖，并按白名单打包。版本取自 pyproject.toml。发行前同步检查 README 示例、前端版本和 lock 文件。确认 zems.env 只含通用配置，room.json 不含现场绑定。不要直接压缩工作区。
+
+新增接口应把鉴权放在路由，查询放在 web/queries，事务写入集中在 repository 或独立业务模块。不要从浏览器直接连接 Broker。
+
+## 发布回归
+
+在普通用户下将 PostgreSQL 14+ 的 initdb、pg_ctl、createdb 和 psql 加入 PATH，构建后运行 `./scripts/test-release.sh`。脚本在 /tmp 创建临时 HOME 与仅监听私有 Unix Socket 的测试集群，验证包内资源、空库迁移、权限、创建账号、卸载保留、重装、错误确认拒绝清理和精确清表。结束时停库并删除临时目录。脚本使用 --no-systemd。另需在目标环境检查用户单元和 Broker 订阅日志。前端第三方许可证由 Vite 汇总到发布包的 frontend/dist/THIRD-PARTY.md。
+
+## 增加数值指标
+
+迁移 0005 建立 metric_catalog，初始定义保存在 backend/zems/catalog_v1.py。后续通过新迁移增加定义。下面是照度示例，上游转换器应提供已经换算为 lx 的 illuminance_epN 数值。
+
+```sql
+INSERT INTO metric_catalog
+  (key, label, description, cluster, unit, minimum, maximum, scale_min, scale_max,
+   decimals, expected_interval_seconds, heat_model, sort_order)
+VALUES
+  ('illuminance', '照度', '传感器位置的光照强度', 'msIlluminanceMeasurement', 'lx',
+   0, 100000, 0, 1000, 0, NULL, 'idw', 40);
+```
+
+- key 是 1–24 位小写字母、数字和下划线，以字母开头。MQTT 解析匹配 key_epN，例如 illuminance_ep33。cluster 是 Bridge 清单输入 Cluster 的唯一名称。已完成 Interview 的 ZEMS-ZED 必须在该 Endpoint 声明对应能力。保留现有设备筛选规则。
+- minimum、maximum 是入库合法范围。scale_min、scale_max 是独立的颜色映射界限。decimals 取 0–6，控制读数和图表精度。expected_interval_seconds 未知时留空。heat_model 为空时只绘制历史，填 idw 可启用空间估算。sort_order 控制展示顺序。
+- 重启采集器加载新增定义，随后等待清单或遥测。新指标按定义初始化 sensor_metrics 的单位、上下限和预期间隔。修改单位或数值含义时使用新键或显式迁移历史值。现有实例的预期周期可单独设置。仪表盘通过 snapshot.catalog 接收已发现的活动指标，历史响应随每条 series 返回标签、单位、描述、精度和排序。
+- 一条验证用发布为 `{"temperature_ep1":24.2,"humidity_ep1":48,"co2_ep1":620,"co2_ep33":1470}`。两个监测点分别使用 EP1 和 EP33。CO₂ 的约定单位为 ppm，转换器须在发布前完成换算。测试命令 `uv run pytest backend/tests/test_mqtt.py -q` 使用独立测试库和本机临时 Broker。
+
+## 扩展空间模型
+
+frontend/src/components/room/heatmap/field.ts 定义 SpatialModel 和模型注册表。模型工厂接收米制测点及显示半径，返回按三维位置查询 value 和 alpha 的函数。新建模型模块，注册模型键，并在目录的 heat_model 选用该键。idw.ts 负责首版距离加权。paintHeat 和 voxelGrid 复用采样函数及色阶，HeatVolume.tsx 负责三维纹理和光线步进。切换指标、测点值或显示半径时重新采样。改变视角或不透明度时复用体素。

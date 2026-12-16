@@ -1,0 +1,7 @@
+[Unit]
+Description=Check ZEMS retention every minute
+PartOf=zems.target
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s

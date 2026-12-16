@@ -1,0 +1,10 @@
+[Unit]
+Description=ZEMS ingest
+PartOf=zems.target
+
+[Service]
+ExecStart=%h/.local/bin/zems ingest
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes

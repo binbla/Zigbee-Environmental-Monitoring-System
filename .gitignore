@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+configs/secrets.env
+configs/*.pem
+*.backup
+.vscode/
+
+# Independent ESP-IDF repository and local credentials
+/firmware/
+.env
+.env.local
+*.key
+*.p12
+*.pgpass

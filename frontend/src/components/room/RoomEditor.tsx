@@ -1,0 +1,191 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Download, Plus, Save, Trash2, Upload, X } from 'lucide-react'
+import { api } from '../../api/client'
+import DraftMap from './DraftMap'
+import { kindNames, type ItemKind, type Layout, type Position, type Reading, type RoomItem, type Rotation, type SavedRoom } from './model'
+
+type Tab = 'room' | 'objects' | 'probes' | 'json'
+const tabs: {key: Tab; title: string}[] = [
+  {key: 'room', title: '房间'}, {key: 'objects', title: '物件'},
+  {key: 'probes', title: '监测点'}, {key: 'json', title: 'JSON'},
+]
+const axes = [{key: 'x', title: 'X · 左右'}, {key: 'y', title: 'Y · 纵深'}, {key: 'z', title: 'Z · 高度'}] as const
+const sizes = [{key: 'width', title: '宽度'}, {key: 'depth', title: '深度'}, {key: 'height', title: '高度'}] as const
+
+function Numeric({label, value, change}: {label: string; value: number; change: (value: number) => void}) {
+  return <label>{label}（米）<input type="number" step="any" min={0} required value={value}
+    onChange={event => change(Number(event.target.value))}/></label>
+}
+
+function Positions({item, change}: {item: Position; change: (partial: Partial<Position>) => void}) {
+  return <div className="room-input-grid">{axes.map(({key, title}) =>
+    <Numeric key={key} label={title} value={item[key]} change={value => change({[key]: value})}/>)}</div>
+}
+
+export default function RoomEditor({record, readings, close, saved}: {
+  record: SavedRoom; readings: Map<number, Reading>; close: () => void; saved: (value: SavedRoom) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [layout, setLayout] = useState<Layout>(() => structuredClone(record.layout))
+  const [tab, setTab] = useState<Tab>('probes')
+  const [objectId, setObjectId] = useState(layout.objects[0]?.id || '')
+  const [probeId, setProbeId] = useState(layout.probes[0]?.id || '')
+  const [raw, setRaw] = useState(() => JSON.stringify(layout, null, 2))
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const object = layout.objects.find(item => item.id === objectId)
+  const probe = layout.probes.find(item => item.id === probeId)
+
+  useEffect(() => {
+    const element = dialog.current
+    if (element && !element.open) element.showModal()
+  }, [])
+
+  function selectTab(key: Tab) {
+    if (key === 'json' && tab !== 'json') setRaw(JSON.stringify(layout, null, 2))
+    setError('')
+    setTab(key)
+  }
+
+  const [newKind, setNewKind] = useState<ItemKind>('rack')
+
+  function addObject() {
+    const id = 'object-' + crypto.randomUUID().slice(0, 8)
+    const sizes = {
+      rack: [.8, .95, 1.9], switch: [.8, .95, 1.9], door: [1, .1, 2.1], ac: [.9, .35, .45],
+      desk: [1.4, .7, .75], chair: [.55, .55, .9], kvm_cart: [.6, .55, 1.55], fan: [.55, .4, 1.25],
+    }
+    const [width, depth, height] = sizes[newKind]
+    const item: RoomItem = {
+      id, kind: newKind, name: kindNames[newKind], x: layout.room.width/2, y: layout.room.depth/2, z: 0,
+      width: Math.min(width, layout.room.width), depth: Math.min(depth, layout.room.depth),
+      height: Math.min(height, layout.room.height), rotation: 0,
+    }
+    setLayout(value => ({...value, objects: [...value.objects, item]}))
+    setObjectId(id)
+  }
+
+  function addProbe() {
+    const id = 'probe-' + crypto.randomUUID().slice(0, 8)
+    setLayout(value => ({...value, probes: [...value.probes, {id, name: '新布点', channel_id: null,
+      x: value.room.width/2, y: value.room.depth/2, z: Math.min(1.8, value.room.height)}]}))
+    setProbeId(id)
+  }
+
+  function download() {
+    const objectUrl = URL.createObjectURL(new Blob([tab === 'json' ? raw : JSON.stringify(layout, null, 2)], {type: 'application/json'}))
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = 'zems-room.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      let document: unknown = layout
+      if (tab === 'json') {
+        try { document = JSON.parse(raw) }
+        catch { throw new Error('JSON 格式无效，请检查括号和逗号') }
+      }
+      const result = await api<SavedRoom>('/room', {
+        method: 'PUT', body: JSON.stringify({revision: record.revision, layout: document}),
+      })
+      saved(result)
+    } catch (reason) { setError(reason instanceof Error ? reason.message : '保存失败') }
+    finally { setSaving(false) }
+  }
+
+  return <dialog ref={dialog} className="edit-dialog room-editor"
+    onCancel={event => {event.preventDefault(); if (!saving) close()}}>
+    <form onSubmit={save}>
+      <div className="dialog-heading"><div><h2>编辑机房布局</h2><p>坐标原点为门侧左下角，Z 为离地高度</p></div>
+        <button type="button" className="icon-btn" aria-label="关闭布局编辑" disabled={saving} onClick={close}><X size={18}/></button>
+      </div>
+      <div className="segmented room-editor-tabs">{tabs.map(item => <button key={item.key}
+        type="button" className={tab === item.key ? 'selected' : ''} aria-pressed={tab === item.key}
+        onClick={() => selectTab(item.key)}>{item.title}</button>)}</div>
+
+      {tab === 'room' && <div className="room-editor-fields">
+        <label>房间名称<input required maxLength={50} value={layout.room.name} onChange={event =>
+          setLayout(value => ({...value, room: {...value.room, name: event.target.value}}))}/></label>
+        <div className="room-input-grid">{sizes.map(({key, title}) => <Numeric key={key} label={title} value={layout.room[key]}
+          change={number => setLayout(value => ({...value, room: {...value.room, [key]: number}}))}/>)}</div>
+      </div>}
+
+      {tab === 'objects' && <div className="room-editor-fields">
+        <div className="room-edit-select"><label>物件<select value={objectId} onChange={event => setObjectId(event.target.value)}>
+          {layout.objects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select></label><label>新增类型<select value={newKind} onChange={event => setNewKind(event.target.value as ItemKind)}>
+          {Object.entries(kindNames).map(([kind, name]) => <option key={kind} value={kind}>{name}</option>)}
+        </select></label><button type="button" className="secondary" onClick={addObject}><Plus size={14}/> 新增</button></div>
+        <DraftMap layout={layout} scope="objects" selected={objectId} select={setObjectId} move={(id, x, y) =>
+          setLayout(value => ({...value, objects: value.objects.map(item => item.id === id ? {...item, x, y} : item)}))}/>
+        {object && <>
+          <div className="room-input-grid"><label>名称<input required maxLength={50} value={object.name} onChange={event =>
+            setLayout(value => ({...value, objects: value.objects.map(item => item.id === objectId ? {...item, name: event.target.value} : item)}))}/></label>
+            <label>类型<select value={object.kind} onChange={event => setLayout(value => ({...value, objects: value.objects.map(item =>
+              item.id === objectId ? {...item, kind: event.target.value as ItemKind} : item)}))}>
+              {Object.entries(kindNames).map(([kind, name]) => <option key={kind} value={kind}>{name}</option>)}</select></label>
+            <label>旋转<select value={object.rotation} onChange={event => setLayout(value => ({...value, objects: value.objects.map(item =>
+              item.id === objectId ? {...item, rotation: Number(event.target.value) as Rotation} : item)}))}>
+              {[0, 90, 180, 270].map(angle => <option key={angle} value={angle}>{angle}°</option>)}</select></label>
+          </div>
+          <Positions item={object} change={partial => setLayout(value => ({...value, objects: value.objects.map(item =>
+            item.id === objectId ? {...item, ...partial} : item)}))}/>
+          <div className="room-input-grid">{sizes.map(({key, title}) => <Numeric key={key} label={title} value={object[key]}
+            change={number => setLayout(value => ({...value, objects: value.objects.map(item =>
+              item.id === objectId ? {...item, [key]: number} : item)}))}/>)}</div>
+          <button type="button" className="secondary room-remove" onClick={() => {
+            const remaining = layout.objects.filter(item => item.id !== objectId)
+            setLayout({...layout, objects: remaining}); setObjectId(remaining[0]?.id || '')
+          }}><Trash2 size={14}/> 从布局移除</button>
+        </>}
+      </div>}
+
+      {tab === 'probes' && <div className="room-editor-fields">
+        <div className="room-edit-select"><label>监测点位置<select value={probeId} onChange={event => setProbeId(event.target.value)}>
+          {layout.probes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select></label><button type="button" className="secondary" onClick={addProbe}><Plus size={14}/> 新增</button></div>
+        <DraftMap layout={layout} scope="probes" selected={probeId} select={setProbeId} move={(id, x, y) =>
+          setLayout(value => ({...value, probes: value.probes.map(item => item.id === id ? {...item, x, y} : item)}))}/>
+        {probe && <>
+          <label>位置标签（监测点未命名时显示）<input required maxLength={50} value={probe.name} onChange={event =>
+            setLayout(value => ({...value, probes: value.probes.map(item => item.id === probeId ? {...item, name: event.target.value} : item)}))}/></label>
+          <label>绑定监测点<select value={probe.channel_id ?? ''} onChange={event => setLayout(value => ({...value, probes: value.probes.map(item =>
+            item.id === probeId ? {...item, channel_id: event.target.value ? Number(event.target.value) : null} : item)}))}>
+            <option value="">未绑定</option>
+            {[...readings.values()].filter(item => !layout.probes.some(other => other.id !== probe.id && other.channel_id === item.channelId)).map(item =>
+              <option key={item.channelId} value={item.channelId}>{[item.device, item.title, item.reference].filter(Boolean).join(' / ')}</option>)}
+          </select></label>
+          <Positions item={probe} change={partial => setLayout(value => ({...value, probes: value.probes.map(item =>
+            item.id === probeId ? {...item, ...partial} : item)}))}/>
+          <button type="button" className="secondary room-remove" onClick={() => {
+            const remaining = layout.probes.filter(item => item.id !== probeId)
+            setLayout({...layout, probes: remaining}); setProbeId(remaining[0]?.id || '')
+          }}><Trash2 size={14}/> 从布局移除</button>
+        </>}
+      </div>}
+
+      {tab === 'json' && <div className="room-editor-fields">
+        <div className="room-json-actions"><button type="button" className="secondary" onClick={download}><Download size={15}/> 导出 JSON</button>
+          <label className="secondary room-file"><Upload size={15}/> 导入 JSON<input type="file" accept=".json,application/json" onChange={async event => {
+            const file = event.target.files?.[0]
+            if (!file) return
+            if (file.size > 200_000) {setError('布局文件不能超过 200 KB'); return}
+            try { setRaw(await file.text()); setError('') }
+            catch {setError('无法读取布局文件')}
+          }}/></label>
+        </div>
+        <label>结构化布局<textarea className="room-json" spellCheck={false} rows={13} required value={raw}
+          onChange={event => setRaw(event.target.value)}/></label>
+      </div>}
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <div className="room-editor-actions"><button type="button" className="secondary" disabled={saving} onClick={close}>取消</button>
+        <button className="primary" disabled={saving}><Save size={15}/>{saving ? '保存中…' : '保存布局'}</button></div>
+    </form>
+  </dialog>
+}
