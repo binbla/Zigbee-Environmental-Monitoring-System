@@ -8,6 +8,10 @@ if grep -Eiq 'ZEMS_(DATABASE_URL|MQTT_USERNAME|MQTT_PASSWORD)[[:space:]]*=' conf
 fi
 uv sync --locked
 version=$(uv run --locked zems --version)
+[[ $(node -p "require('./frontend/package.json').version") == "$version" ]] || {
+    echo '前后端版本号不一致' >&2
+    exit 1
+}
 name=zems-$version-linux-x86_64
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -19,7 +23,19 @@ cp -R frontend/dist "$out/frontend/"
 cp backend/migrations/{env.py,script.py.mako} "$out/backend/migrations/"
 cp backend/migrations/versions/*.py "$out/backend/migrations/versions/"
 cp -R configs/{README.md,room.json,alembic.ini,zems.env,secrets.env.example,systemd} "$out/configs/"
-cp scripts/{install,uninstall}.sh README.md "$out/"
+# Channel IDs belong to the source database only.
+uv run --locked python - "$out/configs/room.json" <<'PYTHON'
+from pathlib import Path
+import sys
+from zems.web.layout import Layout
+
+path = Path(sys.argv[1])
+layout = Layout.model_validate_json(path.read_bytes())
+for probe in layout.probes:
+    probe.channel_id = None
+path.write_text(layout.model_dump_json(indent=2) + "\n")
+PYTHON
+cp scripts/{install,uninstall,update}.sh scripts/update.py README.md "$out/"
 mkdir -p "$out/docs"
 cp docs/{development,database,room-layout,deployment}.md "$out/docs/"
 cc -Wall -Wextra -Werror -O2 -static -s scripts/launcher.c -o "$out/zems"

@@ -13,6 +13,12 @@ const axes = [{key: 'x', title: 'X · 左右'}, {key: 'y', title: 'Y · 纵深'}
 const fanSizes = [{key: 'width', title: '直径'}, {key: 'depth', title: '厚度'}] as const
 const sizes = [{key: 'width', title: '宽度'}, {key: 'depth', title: '深度'}, {key: 'height', title: '高度'}] as const
 
+// LAN HTTP origins support getRandomValues but may lack randomUUID.
+function layoutId(kind: 'object' | 'probe') {
+  const bytes = crypto.getRandomValues(new Uint8Array(8))
+  return kind + '-' + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
 function Numeric({label, value, change}: {label: string; value: number; change: (value: number) => void}) {
   return <label>{label}（米）<input type="number" step="any" min={0} required value={value}
     onChange={event => change(Number(event.target.value))}/></label>
@@ -51,7 +57,7 @@ export default function RoomEditor({record, readings, close, saved}: {
   const [newKind, setNewKind] = useState<ItemKind>('rack')
 
   function addObject() {
-    const id = 'object-' + crypto.randomUUID().slice(0, 8)
+    const id = layoutId('object')
     const sizes = {
       rack: [.8, .95, 1.9], switch: [.8, .95, 1.9], door: [1, .1, 2.1], ac: [.9, .35, .45],
       desk: [1.4, .7, .75], chair: [.55, .55, .9], kvm_cart: [.6, .55, 1.55], fan: [.55, .12, .55],
@@ -67,7 +73,7 @@ export default function RoomEditor({record, readings, close, saved}: {
   }
 
   function addProbe() {
-    const id = 'probe-' + crypto.randomUUID().slice(0, 8)
+    const id = layoutId('probe')
     setLayout(value => ({...value, probes: [...value.probes, {id, name: '新布点', channel_id: null,
       x: value.room.width/2, y: value.room.depth/2, z: Math.min(1.8, value.room.height)}]}))
     setProbeId(id)

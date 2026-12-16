@@ -154,9 +154,9 @@ zigbee2mqtt/0x1051dbfffe68f4ef {"temperature_ep1":23.7,"humidity_ep1":46.2,"link
 目标机需要普通用户、Bash、常用 Linux 工具、uv 和可访问的 Python 软件源。默认使用用户级 systemd。请准备**专用外接 PostgreSQL 14+ 数据库**和已有的 MQTT 5 Broker。ZEMS 不安装 PostgreSQL、Mosquitto、Zigbee2MQTT 或 Node，不操作串口。构建好的 React 页面、后端 wheel、迁移、配置模板、原生启动器和文档在同一个压缩包里。
 
 ```bash
-sha256sum -c zems-0.2.0-linux-x86_64.tar.gz.sha256
-tar xzf zems-0.2.0-linux-x86_64.tar.gz
-cd zems-0.2.0-linux-x86_64
+sha256sum -c zems-1.1.0-linux-x86_64.tar.gz.sha256
+tar xzf zems-1.1.0-linux-x86_64.tar.gz
+cd zems-1.1.0-linux-x86_64
 install -m 600 configs/secrets.env.example configs/secrets.env
 # 编辑 configs/secrets.env 和 configs/zems.env，确认指向正确的数据库和 Broker
 ./install.sh
@@ -165,6 +165,15 @@ install -m 600 configs/secrets.env.example configs/secrets.env
 ```
 
 在浏览器打开检查输出的入口，默认 http://127.0.0.1:8765 。远程访问可从工作站运行 `ssh -L 8765:127.0.0.1:8765 用户@服务器`。首次建账号需要交互设置密码。已有账号在迁移后继续有效。没有默认密码。安装成功后请妥善移除解压目录里的机密副本。
+
+#### 发布版在线更新
+
+```bash
+~/.local/bin/zems update --check
+~/.local/bin/zems update
+```
+
+更新器读取 [GitHub 最新正式版](https://github.com/binbla/Zigbee-Environmental-Monitoring-System/releases/latest)，只升级到更高版本。保留数据库、布局和用户配置。遇到数据库迁移会再次确认备份。旧版没有 update 命令时，解压并校验新版完整包后，在解压目录运行 `./update.sh`。详见[在线更新和恢复](docs/deployment.md#在线更新)。
 
 #### 5.2 从源码运行
 

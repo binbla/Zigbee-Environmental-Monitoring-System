@@ -23,7 +23,7 @@ CREATE DATABASE zems OWNER zems;
 | 路径 | 用途和移除方式 |
 | --- | --- |
 | ~/.local/bin/zems | 静态 ELF 启动器，调用安装目录内的 Python。卸载器按安装时记录的校验值确认归属。 |
-| ~/.local/share/zems/ | 应用专属目录。含 .venv、可能由 uv 下载的 python 和 python-bin、backend/migrations、frontend/dist、文档、卸载器和安装标记。卸载器回收程序文件，请勿在这些子目录放个人资料。 |
+| ~/.local/share/zems/ | 应用专属目录。含 .venv、可能由 uv 下载的 python 和 python-bin、backend/migrations、frontend/dist、文档、update.sh、update.py、卸载器和安装标记。卸载器回收程序文件，请勿在这些子目录放个人资料。 |
 | ~/.local/share/zems/configs/ | 生效配置、0600 机密、可选 PEM、布局模板、迁移配置和 unit 文件。可选择保留，重装优先使用保留的连接、模板和机密。 |
 | ~/.config/systemd/user/ | zems.target、zems-web.service、zems-ingest.service、zems-clean.service 和 zems-clean.timer 的链接，另有 default.target.wants/zems.target。由安装器启用，卸载器停用并解除链接。 |
 | 外接 PostgreSQL | 持久数据和会话。默认保留。卸载可选清除 ZEMS 表，数据库和登录角色由 DBA 管理。 |
@@ -60,12 +60,33 @@ systemctl --user restart zems.target
 | 历史为空或被截断 | 检查是否只有 retained 发布、时区、配置的保留期、32 指标限制及分区维护。 |
 | 安装中途失败 | 先阅读 stderr。若已经生成安装标记，使用已解压包中的 ./uninstall.sh 清理程序并按需保留配置，然后重试。已提交的迁移不会因程序安装失败自动撤销。 |
 
+## 在线更新
+
+使用安装时的普通用户运行。无需 sudo、Git、Node、GitHub Token 或系统 Python。需要 uv、可访问 GitHub Releases 及附件下载站点、可访问配置的 Python 软件源。
+
+```bash
+~/.local/bin/zems update --check
+~/.local/bin/zems update
+```
+
+第一条只检查版本。第二条显示当前版本、目标版本和发布说明链接，输入 y 才下载更新。也可运行 `~/.local/share/zems/update.sh`。没有后台自动更新任务。使用 `--no-systemd` 安装的用户应事先停止手工托管的 Web、采集及定期清理，更新完自行启动。
+
+**从 v1.0.x 首次升级**时，先从 [最新正式版](https://github.com/binbla/Zigbee-Environmental-Monitoring-System/releases/latest) 下载完整包和同名 .sha256，按首页校验并解压。在解压目录运行 `./update.sh --check` 和 `./update.sh`。脚本使用已有安装的 Python，在线抓取最新正式版。之后便可直接使用 zems update。
+
+发布者需要将标签设为 vX.Y.Z，将构建生成的 `zems-X.Y.Z-linux-x86_64.tar.gz` 和同名 `.sha256` 一起上传，并在 GitHub 上设为 Latest。更新器跟随 releases/latest，按数字比较版本，不安装旧版或预发布标签。只下载对应完整包与校验文件。SHA256 用于校验附件一致性，发布来源依赖 GitHub 仓库和 HTTPS。
+
+更新器先在安装目录下创建临时 .update-* 目录，校验下载包，在独立虚拟环境中安装依赖并检查配置、数据库连接和 Alembic 版本。配置文件 zems.env、secrets.env、room.json、证书以及数据库中的布局均沿用原值。程序自带的 systemd 模板、alembic.ini、配置说明及机密示例随版本更新。需要迁移时先按下文备份，再单独确认。迁移调用 zems migrate，包含按当前保留策略清理历史数据。
+
+systemd 模式要求服务处于运行状态。预检查完成后才停服切换，重新加载用户 unit 并检查 Web、采集器和清理定时器状态。更新后运行 `zems --version`、`zems check` 并刷新页面，核对最新读数。
+
+切换前出错不会替换现有程序。未尝试数据库迁移时，切换或启动失败会尝试恢复旧程序。开始迁移后若失败，服务保持停止，旧程序保存在 `~/.local/share/zems/.update-backup`，不会自动降级数据库。遇到断电或残留备份，先停服并备份整个安装目录，确认数据库版本后按下文恢复匹配的发布包和数据库，核实恢复成功后再清理残留目录。备份目录中的 zems 对应 ~/.local/bin/zems，其他路径相对安装目录。正常完成时自动删除临时文件与程序备份。
+
 ## 备份、换机与升级
 
 1. 用 `systemctl --user stop zems.target` 停止发布服务。独立运行时停止 Web、采集及清理。保存配置和适配当前版本的发布包。机房布局可额外导出 JSON。
 2. 在有 PostgreSQL 客户端的运维机上指定连接环境 PGHOST、PGPORT、PGUSER、PGDATABASE，使用受保护的密码文件或交互认证。用 `pg_dump -Fc -f zems.backup` 备份并用 `pg_restore -l zems.backup` 检查清单。备份包含用户和有效会话，须加密保管，按现场数据政策处理备份生命周期。
 3. 同一外接库可直接复用。换库时先向目标空库执行 `pg_restore --exit-on-error --no-owner --no-acl -d "$PGDATABASE" zems.backup`，用目标对象所有者运行，再安装 ZEMS。不同主版本先在测试库演练恢复。不要把本机的 Socket 路径带到另一台服务器。
-4. 同机升级先卸载，保留数据库与配置。比较新版本模板，补齐保留目录中的新参数，然后安装新包。重装会更新迁移配置、systemd 模板和说明文件。确认登录、最新读数、空间绑定和清理定时器。回退时停服，恢复升级前的库到单独空库，切回旧版配置和发布包。
+4. 同机手工重装时先卸载，保留数据库与配置。比较新版本模板，补齐保留目录中的新参数，然后安装新包。重装会更新迁移配置、systemd 模板和说明文件。确认登录、最新读数、空间绑定和清理定时器。回退时停服，恢复升级前的库到单独空库，切回旧版配置和发布包。
 5. 从开发实例切换时，先停其独立进程与旧定时器。新版本支持继续连接原外部库，不迁移物理数据目录。不要同时运行两套采集器。
 
 ## 卸载

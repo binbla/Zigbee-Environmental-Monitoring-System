@@ -1,3 +1,4 @@
+import { version } from '../package.json'
 import { StrictMode, lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -76,7 +77,7 @@ function Console({user, logout, theme, toggleTheme}: {
             <Route path="*" element={<Navigate to="/" replace/>}/>
           </Routes>
         </Suspense> : <Empty message={live.error || '正在读取采集数据'} action={live.error && <button className="secondary" onClick={refresh}>重新加载</button>}/>}
-        <footer className="footer"><Activity size={14}/><span>ZEMS 环境监测系统</span>{snapshot && <span>历史留存 {snapshot.retention_days} 天</span>}</footer>
+        <footer className="footer"><Activity size={14}/><span>ZEMS 环境监测系统 v{version}</span>{snapshot && <span>历史留存 {snapshot.retention_days} 天</span>}</footer>
       </main>
     </div>
   </div>

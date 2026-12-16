@@ -108,7 +108,7 @@ def test_room_layout_binds_monitoring_points_and_validates_geometry(console):
     assert console.put("/api/v1/room", json=default, headers=ORIGIN).status_code == 403
     assert login(console, "admin").is_success
     assert console.put("/api/v1/room", json=default).status_code == 403
-    probes[0]["z"] = 4
+    probes[0]["z"] = default["layout"]["room"]["height"] + 0.1
     assert console.put("/api/v1/room", json=default, headers=ORIGIN).status_code == 422
     probes[0]["z"] = 2.35
     probes[1]["channel_id"] = probes[0]["channel_id"]

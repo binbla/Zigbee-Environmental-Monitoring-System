@@ -29,7 +29,7 @@ fi
 [[ -s $cfg/secrets.env ]] || fail "先执行 install -m 600 configs/secrets.env.example configs/secrets.env 并填写数据库连接"
 chmod 600 "$cfg/secrets.env"
 install -d -m 700 "$root"
-install -m 700 uninstall.sh "$root/"
+install -m 700 uninstall.sh update.sh update.py "$root/"
 printf '%s\n' "$mode" > "$root/.zems-installed"
 rm -f "$root/.zems-kept"
 trap 'echo "安装未完成，可用 $root/uninstall.sh 回收文件" >&2' ERR
@@ -71,6 +71,8 @@ ZEMS 已安装。访问地址见上方连接检查。
 添加只读账号      $bin user observer --role viewer
 配置和机密        $root/configs/
 检查连接和入口    $bin check
+检查新版本        $bin update --check
+在线更新          $bin update
 文档              $root/README.md
 卸载              $root/uninstall.sh
 HELP
