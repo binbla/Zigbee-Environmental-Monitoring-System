@@ -470,7 +470,11 @@ h1, h2, p { margin: 0 }
 }
 .brand-mark { flex: none }
 .brand-text { min-width: 0 }
-.brand-text strong, .brand-text small, .footer span:first-of-type {
+.brand-text small {
+  display: block; margin-top: 2px; line-height: 1.45; white-space: normal;
+  overflow-wrap: anywhere; text-wrap: balance;
+}
+.brand-text strong, .footer span:first-of-type {
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .sidebar .brand-text strong { font-size: 16px; letter-spacing: .01em; line-height: 1.35 }
