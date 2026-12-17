@@ -1,0 +1,62 @@
+name: ZEMS Release
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check stable tag
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./frontend/package.json').version")"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@v6
+      - name: Build and test installation with disposable PostgreSQL
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          ./scripts/build-release.sh
+          archive="zems-${GITHUB_REF_NAME#v}-linux-x86_64.tar.gz"
+          (cd dist && sha256sum -c "$archive.sha256")
+          ./scripts/test-release.sh "dist/$archive"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zems-linux
+          path: dist/zems-*.tar.gz*
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: zems-publish
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zems-linux
+      - name: Publish stable version with both updater assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          archive="zems-${GITHUB_REF_NAME#v}-linux-x86_64.tar.gz"
+          sha256sum -c "$archive.sha256"
+          releases=$(gh release list --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')
+          newest=$(printf '%s\n' "$releases" "$GITHUB_REF_NAME" | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
+          [[ "$newest" == "$GITHUB_REF_NAME" ]] || { echo "已有更高版本 $newest"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --generate-notes \
+            --title "ZEMS $GITHUB_REF_NAME" "$archive" "$archive.sha256"

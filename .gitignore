@@ -16,3 +16,4 @@ configs/*.pem
 *.key
 *.p12
 *.pgpass
+/configs/web.json
