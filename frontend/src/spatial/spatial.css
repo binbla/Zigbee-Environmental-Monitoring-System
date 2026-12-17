@@ -1,0 +1,97 @@
+.room-viewport {
+  display: grid; align-items: center; position: relative; isolation: isolate; overflow: hidden; min-width: 0; min-height: 386px;
+  color: #c4deef; background:
+    radial-gradient(ellipse at 49% 53%, #24475a90, transparent 66%),
+    repeating-linear-gradient(90deg, transparent 0 25px, #31516355 25px 26px),
+    repeating-linear-gradient(0deg, transparent 0 25px, #31516355 25px 26px),
+    #101d27;
+}
+.room-viewport::after {
+  content: ""; pointer-events: none; position: absolute; z-index: 1; inset: 0;
+  box-shadow: inset 0 0 48px #0e1925bf;
+}
+.room-stage-toolbar {
+  position: absolute; z-index: 60; inset: 10px 12px auto; display: flex; justify-content: space-between;
+  align-items: center; flex-wrap: wrap; gap: 6px; pointer-events: none;
+}
+.room-stage-toolbar > span, .room-stage-footer > span {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 10px; white-space: nowrap;
+}
+.room-stage-toolbar > span { border: 1px solid #416477; color: #acd0e6; background: #102430dd; padding: 5px 8px; border-radius: 6px }
+.room-stage-toolbar > div { display: flex; flex-wrap: wrap; gap: 5px; pointer-events: auto }
+.scene-action {
+  min-height: 27px; padding: 3px 7px; border: 1px solid #38586d; border-radius: 6px; background: #102430ed;
+  color: #c0e0ef; display: inline-flex; justify-content: center; align-items: center; gap: 4px; font-size: 10px;
+}
+.scene-action:hover { border-color: #9bd5ed; color: #f3fbff }
+.room-scene, .floor-frame {
+  position: relative; z-index: 2; width: 100%; height: clamp(386px, 33vw, 478px);
+}
+.room-scene canvas { display: block; outline: none }
+.scene-annotations { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
+.projected-tag { position: absolute; top: 0; left: 0; visibility: hidden }
+.projected-marker { z-index: 1 }
+.projected-marker a { pointer-events: auto }
+.room-stage-footer {
+  position: absolute; z-index: 60; bottom: 11px; left: 13px; display: flex; flex-wrap: wrap;
+  gap: 5px 12px; pointer-events: none; color: #b4cfe0; background: #102430dd; padding: 5px 8px;
+  border: 1px solid #38586d; border-radius: 6px;
+}
+.room-stage-footer svg { color: #80e2e4 }
+.model-item-name {
+  font: 600 10px var(--font); padding: 2px 6px; color: #d3ecf6; background: #102937e6;
+  border-radius: 4px; border: 1px solid #628da5a6; box-shadow: 0 0 9px #0c202a88; white-space: nowrap;
+}
+.model-item-name.switch { color: #ddff9c; border-color: #879d49 }
+.model-item-name.ac { color: #a4ffef; border-color: #529b9d }
+.floor-frame { display: grid; place-items: center; padding: 43px 16px 40px }
+.floor-plan {
+  position: relative; width: min(100%, 460px); max-height: 100%; border: 1px solid #6298b0; border-radius: 5px;
+  background: repeating-linear-gradient(90deg, transparent 0 15px, #36596b 15px 16px),
+    repeating-linear-gradient(0deg, #193747 0 15px, #36596b 15px 16px);
+  box-shadow: 0 0 25px #0d2634ce, inset 0 0 15px #1a2e3b;
+}
+.floor-item {
+  position: absolute; display: grid; place-items: center; min-width: 2px; min-height: 2px; border-radius: 3px;
+  border: 1px solid #6cc3ed; color: #c5efff; background: #2a59718c;
+}
+.floor-item > span { position: absolute; top: 100%; margin-top: 1px; white-space: nowrap; font-size: 8px; color: #c9e6f4 }
+.floor-switch { border-color: #c9ea70; color: #d8f48c; background: #4a6945a6 }
+.floor-ac { border-color: #65dec8; color: #8ff5e3; background: #347e7a88 }
+.floor-door svg { display: none }
+.floor-door > span { top: auto; bottom: -13px }
+.floor-marker { position: absolute; transform: translate(-13%, -43%); z-index: 3 }
+@media (max-width: 780px) {
+  .room-scene, .floor-frame { height: 370px }
+}
+@media (max-width: 640px) {
+  .room-viewport { min-height: 310px }
+  .room-scene, .floor-frame { height: min(82vw, 375px); min-height: 310px }
+  .room-stage-footer { gap: 3px 8px; left: 7px; bottom: 6px; padding: 4px 5px }
+  .room-stage-footer > span { font-size: 8px }
+  .room-stage-toolbar { left: 7px; right: 7px }
+}
+.room-scene canvas { touch-action: none; cursor: grab }
+.room-scene canvas:focus-visible { outline: 1px solid #8cd8ed; outline-offset: -2px }
+.room-scene canvas:active { cursor: grabbing }
+.room-stage-toolbar select.scene-action { width: 58px; cursor: pointer; color-scheme: dark }
+.camera-hint {
+  position: absolute; z-index: 3; bottom: 15px; right: 13px; pointer-events: none;
+  font-size: 10px; color: #a6c1d2; text-shadow: 0 1px 3px #101d27;
+}
+.camera-hint .keyboard-hint, .camera-hint span:last-child { display: none }
+@media (pointer: fine) {
+  .room-scene:has(canvas:focus) ~ .camera-hint span:first-child { display: none }
+  .room-scene:has(canvas:focus) ~ .camera-hint .keyboard-hint { display: inline }
+}
+.room-viewport { container-type: inline-size }
+@container (max-width: 580px) {
+  .camera-hint { bottom: 43px; right: 9px }
+}
+@media (pointer: coarse) {
+  .camera-hint span:first-child { display: none }
+  .camera-hint span:last-child { display: inline }
+}
+
+.room-stage-toolbar select.camera-mode { pointer-events: auto; width: 86px; color: #bce9fa; border-color: #528398 }
+button.floor-item { padding: 0; cursor: pointer }

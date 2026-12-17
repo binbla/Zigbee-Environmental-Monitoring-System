@@ -1,5 +1,5 @@
 import type { MetricDefinition } from '../../../api/client'
-import type { Dimensions, Position } from '../model'
+import type { Dimensions, Position } from '../../../spatial'
 import { idw } from './idw'
 
 export interface Sample extends Position { value: number }

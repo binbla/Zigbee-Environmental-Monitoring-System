@@ -1,6 +1,7 @@
 import { useRef, type PointerEvent } from 'react'
 import { LocateFixed } from 'lucide-react'
-import { renderedItem, type Layout, type Probe, type RoomItem } from './model'
+import { renderedItem, type RoomItem } from '../../spatial'
+import type { Layout, Probe } from './model'
 
 interface Drag {
   id: string

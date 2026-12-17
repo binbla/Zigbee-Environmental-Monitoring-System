@@ -1,25 +1,34 @@
 import { useEffect, useMemo } from 'react'
-import { Data3DTexture, LinearFilter, Vector3 } from 'three'
-import type { Dimensions } from '../model'
+import { Data3DTexture, DoubleSide, LinearFilter, Vector3 } from 'three'
+import type { Dimensions } from '../../../spatial'
 import { voxelGrid, type Field } from './field'
 
 const vertexShader = `
-varying vec3 entry;
+varying vec3 face;
+varying vec3 eye;
 void main() {
-  entry = position + 0.5;
+  face = position + 0.5;
+  eye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz + 0.5;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`
 
-// Orthographic rays enter on the front faces of the bounding box.
+// Outside the volume start on its front face. Inside, march from the eye to the back face.
 // Integrate absorption in metres so opacity stays consistent across viewing angles.
 const fragmentShader = `
 precision highp sampler3D;
 uniform sampler3D volume;
 uniform vec3 extent;
 uniform float density;
-varying vec3 entry;
+varying vec3 face;
+varying vec3 eye;
 void main() {
-  vec3 ray = -vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z) / extent;
+  bool insideBox = !isOrthographic && all(lessThanEqual(abs(eye - .5), vec3(.5)));
+  if (insideBox == gl_FrontFacing) discard;
+  vec3 entry = insideBox ? eye : face;
+  vec3 direction = isOrthographic
+    ? -vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z)
+    : normalize((face - eye) * extent);
+  vec3 ray = direction / extent;
   vec3 exitFace = step(vec3(0.), ray);
   vec3 distanceToExit = abs(exitFace - entry) / max(abs(ray), vec3(1e-8));
   float lengthInside = min(distanceToExit.x, min(distanceToExit.y, distanceToExit.z));
@@ -51,7 +60,7 @@ export default function HeatVolume({field, room, opacity}: {field: Field; room: 
   }), [texture, room, opacity])
   return <mesh position={[0, room.height / 2, 0]} scale={[room.width, room.height, room.depth]} renderOrder={2}>
     <boxGeometry/>
-    <shaderMaterial transparent depthWrite={false} toneMapped={false}
+    <shaderMaterial transparent side={DoubleSide} forceSinglePass depthWrite={false} toneMapped={false}
       uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader}/>
   </mesh>
 }

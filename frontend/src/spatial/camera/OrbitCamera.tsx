@@ -1,14 +1,14 @@
-import { useLayoutEffect, useRef, type ComponentRef } from 'react'
+import { useLayoutEffect, useMemo, useRef, type ComponentRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { useCameraMovement } from './useCameraMovement'
-import type { Dimensions } from './model'
+import { Vector3 } from 'three'
+import { useTranslation } from './useTranslation'
+import type { Dimensions } from '../model'
 
-export type CameraView = 'overview' | 'top' | 'front' | 'side'
+import type { CameraView } from './types'
 
-export function SceneCamera({room, view}: {room: Dimensions; view: CameraView}) {
+export function OrbitCamera({room, view}: {room: Dimensions; view: CameraView}) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
-  useCameraMovement(controls)
   const camera = useThree(state => state.camera)
   const size = useThree(state => state.size)
   const invalidate = useThree(state => state.invalidate)
@@ -40,6 +40,22 @@ export function SceneCamera({room, view}: {room: Dimensions; view: CameraView}) 
     camera.updateProjectionMatrix()
     invalidate()
   }, [camera, fit, invalidate])
+
+  const canvas = useThree(state => state.gl.domElement)
+  const motion = useMemo(() => new Vector3(), [])
+  useLayoutEffect(() => {
+    canvas.setAttribute('aria-label', '三维视图，左键环绕，WASD 平移，空格上升，Shift 下降，Esc 退出')
+  }, [canvas])
+  useTranslation((right, forward, up, delta) => {
+    const orbit = controls.current
+    if (!orbit) return
+    const yaw = orbit.getAzimuthalAngle()
+    const sin = Math.sin(yaw), cos = Math.cos(yaw)
+    motion.set(right * cos - forward * sin, up, -right * sin - forward * cos)
+    motion.setLength(.55 * size.height / camera.zoom * delta)
+    camera.position.add(motion)
+    orbit.target.add(motion)
+  })
 
   return <OrbitControls ref={controls} makeDefault enablePan screenSpacePanning zoomToCursor
     minPolarAngle={.00001} maxPolarAngle={Math.PI - .00001}

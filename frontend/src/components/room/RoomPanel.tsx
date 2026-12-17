@@ -1,15 +1,16 @@
-import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Box, Crosshair, Flame, Layers3, LocateFixed, Map as MapIcon, PencilLine, ScanLine, Thermometer, Wind } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { ArrowUpRight, Box, Flame, Layers3, LocateFixed, PencilLine, Thermometer, Wind } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, type Snapshot } from '../../api/client'
 import { localTime, number } from '../../format'
-import type { CameraView } from './SceneCamera'
-import { FloorPlan, type RoomViewProps } from './FloorPlan'
+import { SpatialViewport, type Marker } from '../../spatial'
+import { ProbeLabel } from './ProbeLabel'
+import { PlanHeat } from './heatmap/PlanHeat'
 import { pointReadings, freshReadings, type Display, type RenderMode, type SavedRoom } from './model'
 import { createField, models, type Sample } from './heatmap/field'
 import './room.css'
 
-const RoomScene = lazy(() => import('./RoomScene'))
+const HeatLayer = lazy(() => import('./heatmap/HeatLayer'))
 const RoomEditor = lazy(() => import('./RoomEditor'))
 const modes = [
   {id: 'solid', name: '实体', icon: Box},
@@ -22,24 +23,12 @@ const layers = [
   {id: 'readings', name: '实时读数'},
 ] as const
 
-class SceneBoundary extends Component<{children: ReactNode; fallback: ReactNode}, {failed: boolean}> {
-  state = {failed: false}
-  static getDerivedStateFromError() { return {failed: true} }
-  render() { return this.state.failed ? this.props.fallback : this.props.children }
-}
-
 export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAdmin: boolean}) {
   const [record, setRecord] = useState<SavedRoom | null>(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [mode, setMode] = useState<RenderMode>('glass')
   const [plan, setPlan] = useState(() => window.matchMedia('(max-width: 640px)').matches)
-  const [reset, setReset] = useState(0)
-  const [cameraView, setCameraView] = useState<CameraView>('overview')
-  function orient(view: CameraView) {
-    setCameraView(view)
-    setReset(value => value + 1)
-  }
   const [display, setDisplay] = useState<Display>({names: true, probes: true, readings: true})
   const [slice, setSlice] = useState<number | null>(null)
   const [editing, setEditing] = useState<SavedRoom | null>(null)
@@ -83,9 +72,15 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
       ...reading, metrics: reading.metrics.filter(metric => metric.measurement_type === definition.key),
     }]))
   }, [values, mode, definition])
-  const view: RoomViewProps | null = layout ? {
-    layout, mode, values: displayValues, display, field, height, volume, opacity, now: snapshot.generated_at,
-  } : null
+  const markers: Marker[] = display.probes && layout ? layout.probes.map(probe => {
+    const reading = displayValues.get(probe.channel_id ?? -1)
+    const fresh = freshReadings(reading, snapshot.generated_at)
+    return {
+      id: probe.id, x: probe.x, y: probe.y, z: probe.z,
+      color: fresh.size ? '#bafa90' : '#8195a1',
+      label: <ProbeLabel probe={probe} reading={reading} display={display} now={snapshot.generated_at}/>,
+    }
+  }) : []
 
   return <section className="panel room-panel" aria-label="机房空间视图">
     <div className="panel-heading room-heading">
@@ -100,43 +95,17 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
         {isAdmin && record && <button className="secondary" onClick={() => setEditing(record)}><PencilLine size={14}/> 布局编辑</button>}
       </div>
     </div>
-    {view && layout ? <div className="room-body">
-      <div className="room-viewport">
-        <div className="room-stage-toolbar">
-          <span><ScanLine size={13}/>{plan ? '平面俯视' : '自由视角'}</span>
-          <div>
-            {!plan && <select className="scene-action" aria-label="切换相机视角" value=""
-              onChange={event => orient(event.target.value as CameraView)}>
-              <option value="" disabled>视角</option>
-              <option value="overview">45° 总览</option>
-              <option value="top">顶视</option>
-              <option value="front">正视</option>
-              <option value="side">侧视</option>
-            </select>}
-            <button type="button" className="scene-action" onClick={() => setPlan(value => !value)}>
-              {plan ? <Box size={14}/> : <MapIcon size={14}/>} {plan ? '切换 3D' : '平面图'}
-            </button>
-            {!plan && <button type="button" className="scene-action" onClick={() => orient('overview')}
-              title="重置视角" aria-label="重置视角"><Crosshair size={15}/></button>}
-          </div>
-        </div>
-        {plan ? <FloorPlan {...view}/> : <SceneBoundary fallback={<FloorPlan {...view}/>}>
-          <Suspense fallback={<FloorPlan {...view}/>}>
-            <RoomScene {...view} reset={reset} view={cameraView}/>
-          </Suspense>
-        </SceneBoundary>}
-        {!plan && <div className="camera-hint">
-          <span>点击后 WASD 移动 · 左键旋转 · 右键平移 · 滚轮缩放</span>
-          <span className="keyboard-hint">WASD 移动 · 空格上升 · Shift 下降 · Esc 退出</span>
-          <span>单指旋转 · 双指平移或缩放</span>
-        </div>}
-        <div className="room-stage-footer">
+    {layout ? <div className="room-body">
+      <SpatialViewport space={layout} glass={mode !== 'solid'} showNames={display.names}
+        plan={plan} onPlanChange={setPlan} markers={markers}
+        sceneLayer={field && <HeatLayer room={layout.room} field={field} height={height} volume={volume} opacity={opacity}/>}
+        planLayer={field && <PlanHeat room={layout.room} field={field} height={height} opacity={opacity}/>}
+        legend={<>
           <span><i className="scene-swatch racks"/> 服务器机柜</span>
           <span><i className="scene-swatch switches"/> 交换机柜</span>
           <span><Wind size={12}/> 空调</span>
           <span><LocateFixed size={12}/> 监测点</span>
-        </div>
-      </div>
+        </>}/>
       <aside className="room-sidebar">
         <div className="room-side-heading"><h3>实时监测点</h3><span>{layout.probes.length} 个</span></div>
         <div className="room-probe-list">
@@ -198,7 +167,7 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
       {error ? <><span>{error}</span><button className="secondary" onClick={() => setReload(value => value + 1)}>重试</button></>
         : <><span className="loading-dot"/> 正在读取机房布局</>}
     </div>}
-    {error && view && <p className="room-hint room-fetch-error" role="status">{error}</p>}
+    {error && layout && <p className="room-hint room-fetch-error" role="status">{error}</p>}
     {editing && <Suspense fallback={null}><RoomEditor probeLimit={snapshot.room_probe_limit} record={editing} readings={values} close={() => setEditing(null)}
       saved={value => {setRecord(value); setEditing(null)}}/></Suspense>}
   </section>

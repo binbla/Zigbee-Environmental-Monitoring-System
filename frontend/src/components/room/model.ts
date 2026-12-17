@@ -1,23 +1,10 @@
+import type { Position, Space } from '../../spatial'
 import { channelName, deviceName } from '../../format'
 import type { Attribute, Snapshot, Status } from '../../api/client'
 
 export type RenderMode = 'solid' | 'glass' | 'heat'
-export type ItemKind = 'door' | 'ac' | 'rack' | 'switch' | 'desk' | 'chair' | 'kvm_cart' | 'fan'
-export type Rotation = 0 | 90 | 180 | 270
-export interface Dimensions { name: string; width: number; depth: number; height: number }
-export interface Position { x: number; y: number; z: number }
-export interface RoomItem extends Position {
-  id: string; kind: ItemKind; name: string; width: number; depth: number; height: number; rotation: Rotation
-}
-// Older pedestal fans have a height independent of the rotor diameter.
-export function renderedItem(item: RoomItem): RoomItem {
-  if (item.kind !== 'fan' || item.width === item.height) return item
-  const diameter = Math.min(item.width, item.height)
-  return {...item, width: diameter, height: diameter}
-}
-
 export interface Probe extends Position { id: string; name: string; channel_id: number | null }
-export interface Layout { version: 2; room: Dimensions; objects: RoomItem[]; probes: Probe[] }
+export interface Layout extends Space { version: 2; probes: Probe[] }
 export interface SavedRoom { revision: number; layout: Layout }
 export interface Display { names: boolean; probes: boolean; readings: boolean }
 export interface Reading {
@@ -31,11 +18,6 @@ export interface Reading {
   metrics: Attribute[]
 }
 
-
-export const kindNames: Record<ItemKind, string> = {
-  door: '门', ac: '空调', rack: '服务器机柜', switch: '交换机柜',
-  desk: '桌子', chair: '椅子', kvm_cart: '移动 KVM', fan: '风扇',
-}
 
 export function pointReadings(snapshot: Snapshot) {
   const values = new Map<number, Reading>()

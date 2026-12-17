@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Download, Plus, Save, Trash2, Upload, X } from 'lucide-react'
 import { api } from '../../api/client'
 import DraftMap from './DraftMap'
-import { kindNames, renderedItem, type ItemKind, type Layout, type Position, type Reading, type RoomItem, type Rotation, type SavedRoom } from './model'
+import { kindNames, renderedItem, type ItemKind, type Position, type RoomItem, type Rotation } from '../../spatial'
+import type { Layout, Reading, SavedRoom } from './model'
 
 type Tab = 'room' | 'objects' | 'probes' | 'json'
 const tabs: {key: Tab; title: string}[] = [

@@ -99,7 +99,11 @@ def test_room_layout_binds_monitoring_points_and_validates_geometry(console):
     assert login(console, "viewer").is_success
     default = console.get("/api/v1/room").json()
     assert default["revision"] == 0
-    assert len(default["layout"]["probes"]) == 2
+    # Exercise bindings independently of the installed room template.
+    default["layout"]["probes"] = [
+        dict(id=f"test-{i}", name=f"Point {i}", x=0, y=0, z=0, channel_id=None)
+        for i in range(2)
+    ]
     device = console.get("/api/v1/snapshot").json()["devices"][0]
     endpoint = device["channels"][0]["sensors"][0]
     assert len(endpoint["metrics"]) == 2
@@ -110,7 +114,7 @@ def test_room_layout_binds_monitoring_points_and_validates_geometry(console):
     assert console.put("/api/v1/room", json=default).status_code == 403
     probes[0]["z"] = default["layout"]["room"]["height"] + 0.1
     assert console.put("/api/v1/room", json=default, headers=ORIGIN).status_code == 422
-    probes[0]["z"] = 2.35
+    probes[0]["z"] = default["layout"]["room"]["height"] / 2
     probes[1]["channel_id"] = probes[0]["channel_id"]
     assert console.put("/api/v1/room", json=default, headers=ORIGIN).status_code == 422
     probes[1]["channel_id"] = 99999

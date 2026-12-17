@@ -14,9 +14,31 @@
 | 业务改名、总览状态 | web/routes.py、web/queries/snapshot.py | pages/Dashboard.tsx、pages/Devices.tsx、components/Common.tsx |
 | 历史曲线和统计 | web/queries/history.py | hooks/useHistory.ts、pages/HistoryPage.tsx、components/Trends.tsx |
 | 实时链路 | web/live.py、迁移 0003 和 0004 | hooks/useLive.ts |
-| 空间布局 | web/layout.py 校验、web/rooms.py 读写 | components/room 下 RoomPanel、RoomEditor、DraftMap、model.ts、heatmap/、FloorPlan、RoomScene、ProbeLabel |
+| 通用空间视图 | spatial.py 定义 Space 和物件几何约束 | spatial/index.ts 导出组件和类型，camera/、RoomScene、RoomShell、RoomObject、Furniture、FloorPlan、spatial.css 负责显示和交互 |
+| 环境监测布局 | web/layout.py 扩展 Space，web/rooms.py 读写 | components/room 下 RoomPanel、RoomEditor、DraftMap、model.ts、heatmap/、ProbeLabel |
 | 样式、显示格式和主题 | 无 | styles.css、components/room/room.css、format.ts、main.tsx |
 | 构建和部署 | scripts/launcher.c、build-release.sh、install.sh、uninstall.sh | configs/frontend、frontend/package.json |
+
+## 独立使用空间视图
+
+从 frontend/src 下的业务页面导入 spatial 公共入口。最小示例只需房间和物件，组件内部不请求 API，也不订阅 WebSocket。
+
+```tsx
+import { SpatialViewport, type Space } from '../spatial'
+
+export function Assets({open}: {open: (id: string) => void}) {
+  const space: Space = {
+    room: {name: '实验室', width: 8, depth: 6, height: 3},
+    objects: [{id: 'rack-01', kind: 'rack', name: 'A01', x: 2, y: 3, z: 0,
+      width: 0.6, depth: 1, height: 2, rotation: 0}],
+  }
+  return <SpatialViewport space={space} onSelectItem={item => open(item.id)} />
+}
+```
+
+平面和三维视图共用物件点击回调。建议未来硬件模块按房间与稳定的物件 ID 关联资产，独立处理权限、库存和详情。标注通过 markers 提供位置、颜色和 React 标签。sceneLayer 接收 React Three Fiber 场景节点，planLayer 接收平面 DOM，legend 接收图例。用 point(room, position) 将布局坐标转换为 Three.js 坐标。传入 plan 和 onPlanChange 可由外部页面控制平面模式。
+
+依赖方向为业务模块导入 spatial。空间层只处理几何、投影与交互。环境监测页面由 RoomPanel 将快照与布点组合成标注，通过上述图层接口挂载热力图。后端 Space 只校验 room 和 objects，Layout 增加版本、布点与绑定约束。现有 /api/v1/room 和数据库布局文档保持兼容，保存时仍需携带完整监测布局及 revision。
 
 ## 采集与实时链路
 
