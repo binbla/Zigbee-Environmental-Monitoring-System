@@ -192,7 +192,7 @@ npm --prefix frontend run build
 uv run --locked zems web
 ```
 
-在另一个终端进入同一目录，执行 `uv run --locked zems ingest`。长期运行时使用发布版的每分钟清理定时器。自行构建发布包时准备 C 编译器和静态 libc，执行 `./scripts/build-release.sh`，产物位于 dist/。
+在另一个终端进入同一目录，执行 `uv run --locked zems ingest`。长期运行时使用发布版的每分钟清理定时器。自行构建发布包时准备 C 编译器和静态 libc，执行 `./scripts/build-release.sh`，产物位于 dist/。维护者将版本提交推送至 main 后，可运行 `./scripts/release.sh` [自动发布 GitHub Release](docs/development.md#自动发布-github-release)。
 
 ### 6. 在控制台验收
 

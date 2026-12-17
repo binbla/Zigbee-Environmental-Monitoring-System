@@ -73,7 +73,7 @@ systemctl --user restart zems.target
 
 **从 v1.0.x 首次升级**时，先从 [最新正式版](https://github.com/binbla/Zigbee-Environmental-Monitoring-System/releases/latest) 下载完整包和同名 .sha256，按首页校验并解压。在解压目录运行 `./update.sh --check` 和 `./update.sh`。脚本使用已有安装的 Python，在线抓取最新正式版。之后便可直接使用 zems update。
 
-发布者需要将标签设为 vX.Y.Z，将构建生成的 `zems-X.Y.Z-linux-x86_64.tar.gz` 和同名 `.sha256` 一起上传，并在 GitHub 上设为 Latest。更新器跟随 releases/latest，按数字比较版本，不安装旧版或预发布标签。只下载对应完整包与校验文件。SHA256 用于校验附件一致性，发布来源依赖 GitHub 仓库和 HTTPS。
+维护者可在源码仓库运行 [自动发布脚本](development.md#自动发布-github-release)。手动发布时需要将标签设为 vX.Y.Z，将构建生成的 `zems-X.Y.Z-linux-x86_64.tar.gz` 和同名 `.sha256` 一起上传，并在 GitHub 上设为 Latest。更新器跟随 releases/latest，按数字比较版本，不安装旧版或预发布标签。只下载对应完整包与校验文件。SHA256 用于校验附件一致性，发布来源依赖 GitHub 仓库和 HTTPS。
 
 更新器先在安装目录下创建临时 .update-* 目录，校验下载包，在独立虚拟环境中安装依赖并检查配置、数据库连接和 Alembic 版本。配置文件 zems.env、web.json、secrets.env、room.json、证书以及数据库中的布局均沿用原值。程序自带的 systemd 模板、alembic.ini、配置说明及机密示例随版本更新。需要迁移时先按下文备份，再单独确认。迁移调用 zems migrate，包含按当前保留策略清理历史数据。
 

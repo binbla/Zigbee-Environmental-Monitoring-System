@@ -118,3 +118,22 @@ frontend/src/components/room/heatmap/field.ts 定义 SpatialModel 和模型注�
 ### Web 设置
 
 `web/preferences.py` 管理单 Web 进程的配置快照和串行写入，按 `config.WebOptions` 限定可编辑字段。扩展时同步调整前端 `pages/Settings.tsx` 和配置参考。运行期快照和 WebSocket 等待时间读取当前配置。采集器启动和清理程序使用 Settings.with_overrides()。采集器处理消息前检测 web.json 的修改时间，仅动态应用保留期。Web 启动时固定监听和认证选项。多实例部署需另行设计共享存储与跨进程通知。
+
+## 自动发布 GitHub Release
+
+维护者在 Linux 源码仓库运行。需要 Bash、Git、Python 3.11+ 和官方仓库的标签推送权限。首次使用前将 `scripts/release.sh` 和 `.github/workflows/release.yml` 提交并推送到 main，确保 GitHub Actions 已启用且允许发布任务写入仓库内容。工作流使用 GitHub 提供的临时令牌，本地无需 gh 或个人令牌。
+
+1. 核对 pyproject.toml、frontend/package.json 的正式版本 X.Y.Z，更新 uv.lock 和 frontend/package-lock.json。脚本沿用当前版本。检查提交中的 configs/room.json 和 configs/zems.env 是否适合公开，构建仅去除布局的通道绑定，保留名称和坐标。
+2. 提交本次发布内容并推送到 origin/main。未提交的修改不会进入发布包。
+3. 在仓库根目录运行以下命令。
+
+```bash
+./scripts/release.sh --dry-run  # 可选，仅离线核对 HEAD 版本和文件名
+./scripts/release.sh            # 立即推送正式标签并触发发布
+```
+
+脚本核对官方 origin、远端 main 的提交和已有版本标签，只推送指向该提交的 vX.Y.Z 标签。普通分支推送不会发布。手动推送相同格式的标签也会触发工作流。脚本返回代表标签推送成功，最终结果查看 [Actions](https://github.com/binbla/Zigbee-Environmental-Monitoring-System/actions/workflows/release.yml)。
+
+工作流在 Ubuntu x86_64 上调用 build-release.sh，验证 SHA256，在临时 PostgreSQL 集群运行 test-release.sh。通过后单独的发布任务调用 [gh release create](https://cli.github.com/manual/gh_release_create)，生成发布说明、上传压缩包与校验文件并设为 Latest。可在已安装的服务器执行 `zems update --check` 核对。只想本地打包时继续使用 `./scripts/build-release.sh`。
+
+临时网络或运行器故障可在 Actions 中重跑失败任务。若上传中断，先检查 Releases 是否遗留同名草稿，核对附件后再决定是否清理草稿并重跑。若需修改源码，请提交新版本，保留已发布标签。
