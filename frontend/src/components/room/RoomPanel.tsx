@@ -178,7 +178,7 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
         : <><span className="loading-dot"/> 正在读取机房布局</>}
     </div>}
     {error && view && <p className="room-hint room-fetch-error" role="status">{error}</p>}
-    {editing && <Suspense fallback={null}><RoomEditor record={editing} readings={values} close={() => setEditing(null)}
+    {editing && <Suspense fallback={null}><RoomEditor probeLimit={snapshot.room_probe_limit} record={editing} readings={values} close={() => setEditing(null)}
       saved={value => {setRecord(value); setEditing(null)}}/></Suspense>}
   </section>
 }

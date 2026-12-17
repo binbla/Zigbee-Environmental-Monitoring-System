@@ -70,6 +70,7 @@ export interface Snapshot extends Branding {
   generated_at: string
   retention_days: number
   metric_stale_seconds: number
+  room_probe_limit: number
   room_revision: number
   bridge: {state: Status; version: string | null}
   totals: Record<Status | 'devices' | 'channels' | 'sensors', number>

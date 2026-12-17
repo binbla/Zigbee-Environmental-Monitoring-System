@@ -277,3 +277,31 @@ def test_mqtt_credentials_stay_on_server(console):
     payload = {"revision": initial.json()["revision"], "values": values}
     assert console.put(url, json=payload, headers=ORIGIN).status_code == 422
     assert not state.preferences.path.exists()
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_large_probe_layout_round_trip(console, version):
+    assert login(console, "admin").is_success
+    limit = console.get("/api/v1/snapshot").json()["room_probe_limit"]
+    assert limit == 256
+    url = "/api/v1/room"
+    record = console.get(url).json()
+    for count in (56, limit, limit + 1):
+        layout = record["layout"]
+        layout["version"] = version
+        layout["probes"] = [
+            {"id": f"point-{i}", "name": f"监测点 {i}", "x": i % 16 / 16, "y": i // 16 / 32,
+             "z": 1, ("sensor_id" if version == 1 else "channel_id"): None}
+            for i in range(count)
+        ]
+        result = console.put(url, json=record, headers=ORIGIN)
+        if count > limit:
+            assert result.status_code == 422
+            assert result.json()["detail"][0]["loc"][-1] == "probes"
+            assert len(console.get(url).json()["layout"]["probes"]) == limit
+        else:
+            assert result.is_success
+            record = console.get(url).json()
+            assert record == result.json()
+            assert record["layout"]["version"] == 2
+            assert len(record["layout"]["probes"]) == count

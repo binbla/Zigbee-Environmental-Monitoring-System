@@ -29,7 +29,8 @@ function Positions({item, change}: {item: Position; change: (partial: Partial<Po
     <Numeric key={key} label={title} value={item[key]} change={value => change({[key]: value})}/>)}</div>
 }
 
-export default function RoomEditor({record, readings, close, saved}: {
+export default function RoomEditor({record, readings, close, saved, probeLimit}: {
+  probeLimit: number
   record: SavedRoom; readings: Map<number, Reading>; close: () => void; saved: (value: SavedRoom) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -98,6 +99,10 @@ export default function RoomEditor({record, readings, close, saved}: {
         try { document = JSON.parse(raw) }
         catch { throw new Error('JSON 格式无效，请检查括号和逗号') }
       }
+      if (document && typeof document === 'object' && 'probes' in document
+          && Array.isArray(document.probes) && document.probes.length > probeLimit) {
+        throw new Error(`布局中有 ${document.probes.length} 个布点，最多支持 ${probeLimit} 个。请检查 JSON 的 probes 数组。`)
+      }
       const result = await api<SavedRoom>('/room', {
         method: 'PUT', body: JSON.stringify({revision: record.revision, layout: document}),
       })
@@ -155,9 +160,9 @@ export default function RoomEditor({record, readings, close, saved}: {
       </div>}
 
       {tab === 'probes' && <div className="room-editor-fields">
-        <div className="room-edit-select"><label>监测点位置<select value={probeId} onChange={event => setProbeId(event.target.value)}>
+        <div className="room-edit-select"><label>监测点位置（{layout.probes.length} / {probeLimit}）<select value={probeId} onChange={event => setProbeId(event.target.value)}>
           {layout.probes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label><button type="button" className="secondary" onClick={addProbe}><Plus size={14}/> 新增</button></div>
+        </select></label><button type="button" className="secondary" disabled={layout.probes.length >= probeLimit} onClick={addProbe}><Plus size={14}/> 新增</button></div>
         <DraftMap layout={layout} scope="probes" selected={probeId} select={setProbeId} move={(id, x, y) =>
           setLayout(value => ({...value, probes: value.probes.map(item => item.id === id ? {...item, x, y} : item)}))}/>
         {probe && <>

@@ -2,6 +2,9 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
+MAX_PROBES = 256
+
+
 class DocumentModel(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
@@ -45,7 +48,7 @@ class Layout(DocumentModel):
     version: Literal[2]
     room: RoomSize
     objects: list[RoomItem] = Field(max_length=100)
-    probes: list[RoomProbe] = Field(max_length=50)
+    probes: list[RoomProbe] = Field(max_length=MAX_PROBES)
 
     @model_validator(mode="after")
     def check_layout(self):
@@ -80,9 +83,9 @@ class LegacyLayout(DocumentModel):
     version: Literal[1]
     room: RoomSize
     objects: list[RoomItem] = Field(max_length=100)
-    probes: list[LegacyProbe] = Field(max_length=50)
+    probes: list[LegacyProbe] = Field(max_length=MAX_PROBES)
 
 
 class SaveLayout(DocumentModel):
     revision: int = Field(ge=0, lt=2**31 - 1)
-    layout: Layout | LegacyLayout
+    layout: Layout | LegacyLayout = Field(discriminator="version")

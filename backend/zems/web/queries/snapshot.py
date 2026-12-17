@@ -5,6 +5,7 @@ import sqlalchemy as sa
 
 from ... import models as m
 from ...config import Settings, branding
+from ..layout import MAX_PROBES
 from .sources import primary_metrics
 
 
@@ -101,6 +102,7 @@ def snapshot(connection, settings: Settings):
         "catalog": [entry for key, entry in catalog.items() if key in active],
         **branding(settings), "generated_at": now, "retention_days": settings.retention_days,
         "metric_stale_seconds": settings.metric_stale_seconds,
+        "room_probe_limit": MAX_PROBES,
         "room_revision": connection.scalar(sa.select(m.room_layouts.c.revision).where(
             m.room_layouts.c.slug == "main",
         )) or 0,
