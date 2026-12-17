@@ -183,15 +183,20 @@ a.room-probe-card:hover { border-color: var(--outline) }
 
 .room-thermal select { color: var(--text); background: var(--surface); border: 1px solid var(--strong-rule); border-radius: 6px }
 .room-scene canvas { cursor: grab }
+.room-scene canvas:focus-visible { outline: 1px solid #8cd8ed; outline-offset: -2px }
 .room-scene canvas:active { cursor: grabbing }
 .room-stage-toolbar select.scene-action { width: 58px; cursor: pointer; color-scheme: dark }
 .camera-hint {
   position: absolute; z-index: 3; bottom: 15px; right: 13px; pointer-events: none;
   font-size: 10px; color: #a6c1d2; text-shadow: 0 1px 3px #101d27;
 }
-.camera-hint span:last-child { display: none }
+.camera-hint .keyboard-hint, .camera-hint span:last-child { display: none }
+@media (pointer: fine) {
+  .room-scene:has(canvas:focus) ~ .camera-hint span:first-child { display: none }
+  .room-scene:has(canvas:focus) ~ .camera-hint .keyboard-hint { display: inline }
+}
 .room-viewport { container-type: inline-size }
-@container (max-width: 485px) {
+@container (max-width: 580px) {
   .camera-hint { bottom: 43px; right: 9px }
 }
 @media (pointer: coarse) {

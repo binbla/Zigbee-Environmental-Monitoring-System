@@ -1,12 +1,14 @@
 import { useLayoutEffect, useRef, type ComponentRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
+import { useCameraMovement } from './useCameraMovement'
 import type { Dimensions } from './model'
 
 export type CameraView = 'overview' | 'top' | 'front' | 'side'
 
 export function SceneCamera({room, view}: {room: Dimensions; view: CameraView}) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
+  useCameraMovement(controls)
   const camera = useThree(state => state.camera)
   const size = useThree(state => state.size)
   const invalidate = useThree(state => state.invalidate)
@@ -40,5 +42,6 @@ export function SceneCamera({room, view}: {room: Dimensions; view: CameraView}) 
   }, [camera, fit, invalidate])
 
   return <OrbitControls ref={controls} makeDefault enablePan screenSpacePanning zoomToCursor
+    minPolarAngle={.00001} maxPolarAngle={Math.PI - .00001}
     enableDamping dampingFactor={.14} zoomSpeed={1.1} minZoom={fit / 5} maxZoom={fit * 16}/>
 }

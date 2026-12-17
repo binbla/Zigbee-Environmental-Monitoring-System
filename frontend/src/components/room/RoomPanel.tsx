@@ -125,7 +125,11 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
             <RoomScene {...view} reset={reset} view={cameraView}/>
           </Suspense>
         </SceneBoundary>}
-        {!plan && <div className="camera-hint"><span>左键旋转 · 右键平移 · 滚轮缩放</span><span>单指旋转 · 双指平移或缩放</span></div>}
+        {!plan && <div className="camera-hint">
+          <span>点击后 WASD 移动 · 左键旋转 · 右键平移 · 滚轮缩放</span>
+          <span className="keyboard-hint">WASD 移动 · 空格上升 · Shift 下降 · Esc 退出</span>
+          <span>单指旋转 · 双指平移或缩放</span>
+        </div>}
         <div className="room-stage-footer">
           <span><i className="scene-swatch racks"/> 服务器机柜</span>
           <span><i className="scene-swatch switches"/> 交换机柜</span>
@@ -144,14 +148,16 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
             const detail = <>
               <div className="room-probe-heading"><i className={live ? 'live' : ''}/><strong>{reading?.device || probe.name}</strong>
                 <span>{number(probe.z, 2)} m</span>{reading && <ArrowUpRight size={13}/>}</div>
-              <small className="mono">{reading ? [reading.name || probe.name, reading.reference].filter(Boolean).join(' · ') : '未绑定监测点'}</small>
-              <div className="room-probe-readings">
-                {reading?.metrics.map(metric => <strong key={metric.id} title={metric.label}
-                  className={fresh.has(metric.measurement_type) ? 'reading-temp' : 'reading-stale'}>
-                  {number(metric.value, metric.decimals)} <small>{metric.unit}</small>
-                </strong>)}
-              </div>
-              <small>{last ? (live ? '接收于 ' : '较早读数 ') + localTime(last) : '等待指标上报'}</small>
+              {reading && <>
+                <small className="mono">{[reading.name || probe.name, reading.reference].filter(Boolean).join(' · ')}</small>
+                <div className="room-probe-readings">
+                  {reading.metrics.map(metric => <strong key={metric.id} title={metric.label}
+                    className={fresh.has(metric.measurement_type) ? 'reading-temp' : 'reading-stale'}>
+                    {number(metric.value, metric.decimals)} <small>{metric.unit}</small>
+                  </strong>)}
+                </div>
+                <small>{last ? (live ? '接收于 ' : '较早读数 ') + localTime(last) : '等待指标上报'}</small>
+              </>}
             </>
             return reading ? <Link className="room-probe-card" to={'/channels/' + reading.channelId} key={probe.id}>{detail}</Link>
               : <div className="room-probe-card" key={probe.id}>{detail}</div>
