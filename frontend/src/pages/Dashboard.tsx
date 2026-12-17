@@ -37,7 +37,7 @@ export default function Dashboard({snapshot, theme, connection, isAdmin}: PagePr
   }
 
   return <>
-    <Heading label="环境总览" title="机房运行态势" caption="环境指标、节点状态与采集链路">
+    <Heading label="环境总览" title="实时监测概况" caption="环境指标、节点状态与采集链路">
       <Link to="/history" className="secondary">查看历史 <ArrowRight size={16}/></Link>
     </Heading>
 

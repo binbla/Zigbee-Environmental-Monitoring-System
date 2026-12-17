@@ -154,9 +154,9 @@ zigbee2mqtt/0x1051dbfffe68f4ef {"temperature_ep1":23.7,"humidity_ep1":46.2,"link
 目标机需要普通用户、Bash、常用 Linux 工具、uv 和可访问的 Python 软件源。默认使用用户级 systemd。请准备**专用外接 PostgreSQL 14+ 数据库**和已有的 MQTT 5 Broker。ZEMS 不安装 PostgreSQL、Mosquitto、Zigbee2MQTT 或 Node，不操作串口。构建好的 React 页面、后端 wheel、迁移、配置模板、原生启动器和文档在同一个压缩包里。
 
 ```bash
-sha256sum -c zems-1.3.0-linux-x86_64.tar.gz.sha256
-tar xzf zems-1.3.0-linux-x86_64.tar.gz
-cd zems-1.3.0-linux-x86_64
+sha256sum -c zems-1.3.1-linux-x86_64.tar.gz.sha256
+tar xzf zems-1.3.1-linux-x86_64.tar.gz
+cd zems-1.3.1-linux-x86_64
 install -m 600 configs/secrets.env.example configs/secrets.env
 # 编辑 configs/secrets.env 和 configs/zems.env，确认指向正确的数据库和 Broker
 ./install.sh
