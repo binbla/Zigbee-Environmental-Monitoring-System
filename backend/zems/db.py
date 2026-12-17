@@ -46,7 +46,7 @@ def main():
     parser = argparse.ArgumentParser(description="Maintain ZEMS PostgreSQL storage")
     parser.add_argument("--retention-only", action="store_true", help="purge expired history without changing partitions")
     args = parser.parse_args()
-    settings = Settings()
+    settings = Settings().with_overrides()
     engine = make_engine(settings)
     with engine.begin() as connection:
         now = datetime.now(timezone.utc)

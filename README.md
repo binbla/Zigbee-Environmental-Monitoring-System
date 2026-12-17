@@ -154,9 +154,9 @@ zigbee2mqtt/0x1051dbfffe68f4ef {"temperature_ep1":23.7,"humidity_ep1":46.2,"link
 目标机需要普通用户、Bash、常用 Linux 工具、uv 和可访问的 Python 软件源。默认使用用户级 systemd。请准备**专用外接 PostgreSQL 14+ 数据库**和已有的 MQTT 5 Broker。ZEMS 不安装 PostgreSQL、Mosquitto、Zigbee2MQTT 或 Node，不操作串口。构建好的 React 页面、后端 wheel、迁移、配置模板、原生启动器和文档在同一个压缩包里。
 
 ```bash
-sha256sum -c zems-1.2.0-linux-x86_64.tar.gz.sha256
-tar xzf zems-1.2.0-linux-x86_64.tar.gz
-cd zems-1.2.0-linux-x86_64
+sha256sum -c zems-1.3.0-linux-x86_64.tar.gz.sha256
+tar xzf zems-1.3.0-linux-x86_64.tar.gz
+cd zems-1.3.0-linux-x86_64
 install -m 600 configs/secrets.env.example configs/secrets.env
 # 编辑 configs/secrets.env 和 configs/zems.env，确认指向正确的数据库和 Broker
 ./install.sh
@@ -196,7 +196,7 @@ uv run --locked zems web
 
 ### 6. 在控制台验收
 
-管理员登录后可从「系统设置」修改网站标题、节点状态判断和实时刷新参数。点击「保存设置」立即生效。登录页会公开显示网站标题，请勿填写机密信息。详情见[配置参考](configs/README.md#系统设置)。
+管理员在「系统设置」管理网站标题、副标题、Logo 旁标题、节点监控、历史保留、MQTT 采集和 Web 服务。网站与监控设置保存后立即应用，连接参数须重启对应服务。机密仅在服务器配置。详情见[配置参考](configs/README.md#系统设置)。
 
 1. 打开 http://127.0.0.1:8765 ，使用网页管理员登录。发布版可通过 `journalctl --user -u zems-ingest -n 30 --no-pager` 查看采集日志，正常时会出现 `Subscribed to zigbee2mqtt/#`。
 2. 在「设备节点」找到对应 IEEE 地址，展开设备，进入监测点并命名。确认温湿度和接收时间随新消息变化。

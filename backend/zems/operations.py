@@ -19,9 +19,7 @@ def migration_config():
 def check():
     from .web.layout import Layout
 
-    from .web.preferences import Preferences
-
-    settings = Preferences(Settings(), CONFIGS / "web.json").current
+    settings = Settings().with_overrides()
     Layout.model_validate_json((CONFIGS / "room.json").read_bytes())
     if settings.mqtt_tls and settings.mqtt_ca_file:
         import ssl
@@ -41,7 +39,7 @@ def check():
 def migrate():
     check()
     command.upgrade(migration_config(), "head")
-    settings = Settings()
+    settings = Settings().with_overrides()
     with make_engine(settings).begin() as conn:
         maintain(conn, conn.scalar(sa.select(sa.func.now())), settings.history_window)
 

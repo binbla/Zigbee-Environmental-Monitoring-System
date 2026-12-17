@@ -43,7 +43,7 @@ def read_history(
     if (start is None) != (end is None):
         raise HTTPException(422, "自定义区间需要开始和结束时间")
     to_time = min(end, now) if end else now
-    window = request.app.state.settings.history_window
+    window = request.app.state.preferences.current.history_window
     duration = window if period == "all" else timedelta(seconds=RANGES[period])
     from_time = max(start or (to_time - duration), now - window)
     if from_time >= to_time:

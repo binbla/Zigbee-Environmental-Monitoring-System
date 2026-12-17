@@ -3,7 +3,7 @@ import { StrictMode, lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Activity, ChartNoAxesCombined, ChevronRight, CircuitBoard, LayoutDashboard, LogOut, Moon, Settings2, Sun } from 'lucide-react'
-import { api, type Snapshot, type User } from './api/client'
+import { api, type Branding, type Snapshot, type User } from './api/client'
 import { Empty, Logo } from './components/Common'
 import { useLive } from './hooks/useLive'
 import Login from './pages/Login'
@@ -47,7 +47,7 @@ function Console({user, logout, theme, toggleTheme}: {
 
   return <div className="console">
     <aside className="sidebar">
-      <Link to="/" className="brand-link" aria-label="返回总览"><Logo/></Link>
+      <Link to="/" className="brand-link" aria-label="返回总览"><Logo site={snapshot ?? undefined}/></Link>
       <nav aria-label="主导航">{links.filter(link => link.to !== '/settings' || user.role === 'admin').map(({to, name, icon: Icon}) => <NavLink aria-label={name} title={name} end={to === '/'} to={to} key={to}
         className={({isActive}) => 'nav-link ' + ((isActive || (to === '/devices' && /^\/(sensors|channels)\//.test(page.pathname))) ? 'current' : '')}>
         <Icon size={18}/><span>{name}</span>
@@ -83,7 +83,7 @@ function Console({user, logout, theme, toggleTheme}: {
             <Route path="*" element={<Navigate to="/" replace/>}/>
           </Routes>
         </Suspense> : <Empty message={live.error || '正在读取采集数据'} action={live.error && <button className="secondary" onClick={refresh}>重新加载</button>}/>}
-        <footer className="footer"><Activity size={14}/><span>ZEMS 环境监测系统 v{version}</span>{snapshot && <span>历史留存 {snapshot.retention_days} 天</span>}</footer>
+        <footer className="footer"><Activity size={14}/><span>{snapshot?.brand_title || snapshot?.web_title} · v{version}</span>{snapshot && <span>历史留存 {snapshot.retention_days} 天</span>}</footer>
       </main>
     </div>
   </div>
@@ -91,14 +91,14 @@ function Console({user, logout, theme, toggleTheme}: {
 
 function App() {
   const [user, setUser] = useState<User | null>(null)
-  const [title, setTitle] = useState(document.title)
+  const [site, setSite] = useState<Branding>({web_title: document.title, brand_title: '', web_subtitle: ''})
   useEffect(() => {
     if (user) return
     const controller = new AbortController()
-    api<{web_title: string}>('/site', {signal: controller.signal}).then(site => {
+    api<Branding>('/site', {signal: controller.signal}).then(site => {
       if (!controller.signal.aborted) {
         document.title = site.web_title
-        setTitle(site.web_title)
+        setSite(site)
       }
     }).catch(() => undefined)
     return () => controller.abort()
@@ -116,7 +116,7 @@ function App() {
     return () => controller.abort()
   }, [])
   return user ? <Console user={user} logout={() => setUser(null)} theme={theme}
-    toggleTheme={() => setTheme(value => value === 'dark' ? 'light' : 'dark')}/> : <Login title={title} onLogin={setUser} busy={busy}/>
+    toggleTheme={() => setTheme(value => value === 'dark' ? 'light' : 'dark')}/> : <Login site={site} onLogin={setUser} busy={busy}/>
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App/></BrowserRouter></StrictMode>)

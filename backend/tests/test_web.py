@@ -192,19 +192,22 @@ def test_status_windows_and_availability(console, database):
 
 def test_preferences_access_and_validation(console):
     url = "/api/v1/settings"
-    assert set(console.get("/api/v1/site").json()) == {"web_title"}
+    assert set(console.get("/api/v1/site").json()) == {"web_title", "web_subtitle", "brand_title"}
     assert console.get(url).status_code == 401
     assert login(console, "viewer").is_success
     assert console.get(url).status_code == 403
     assert console.put(url, json={}, headers=ORIGIN).status_code == 403
     assert login(console, "admin").is_success
     original = console.get(url).json()
-    assert set(original["values"]) == {"web_title", "prefer_availability", "metric_stale_seconds",
-                                       "device_offline_seconds", "ws_idle_refresh_seconds"}
+    secrets = {"database_url", "mqtt_username", "mqtt_password"}
+    assert set(original["values"]) == set(Settings.model_fields) - secrets
+    assert set(original["defaults"]) == set(original["values"])
+    assert set(original["configured"]) == secrets
+    assert all(type(value) is bool for value in original["configured"].values())
     payload = {"revision": original["revision"], "values": original["values"]}
     assert console.put(url, json=payload).status_code == 403
     for invalid in [{"web_title": "  "}, {"web_title": "a\nb"}, {"metric_stale_seconds": 0},
-                    {"ws_idle_refresh_seconds": 86401}, {"database_url": "x"}, {"prefer_availability": 1}]:
+                    {"ws_idle_refresh_seconds": 86401}, {"database_url": "x"}, {"mqtt_username": "x"}, {"mqtt_password": "x"}, {"prefer_availability": 1}]:
         payload["values"] = {**original["values"], **invalid}
         assert console.put(url, json=payload, headers=ORIGIN).status_code == 422
     assert console.get(url).json() == original
@@ -229,7 +232,7 @@ def test_preferences_live_persist_conflict_and_reset(console):
                 break
         assert pushed["web_title"] == "一楼机房"
         assert pushed["metric_stale_seconds"] == 137
-    assert console.get("/api/v1/site").json() == {"web_title": "一楼机房"}
+    assert console.get("/api/v1/site").json()["web_title"] == "一楼机房"
     assert console.get("/api/v1/snapshot").json()["metric_stale_seconds"] == 137
     assert console.put(url, json=payload, headers=ORIGIN).status_code == 409
     path = console.app.state.preferences.path
@@ -238,3 +241,39 @@ def test_preferences_live_persist_conflict_and_reset(console):
     payload = {"revision": response.json()["revision"], "values": original["defaults"]}
     assert console.put(url, json=payload, headers=ORIGIN).json() == original
     assert not path.exists()
+
+
+def test_deployment_and_retention_settings(console):
+    assert login(console, "admin").is_success
+    url = "/api/v1/settings"
+    initial = console.get(url).json()
+    values = dict(initial["values"], web_port=18765, web_origin="https://example.org",
+                  web_subtitle="一号楼", brand_title="环境中心", retention_days=2,
+                  mqtt_base_topic="west/zigbee2mqtt", mqtt_session_seconds=600)
+    payload = {"revision": initial["revision"], "values": values}
+    assert console.put(url, json=payload, headers=ORIGIN).status_code == 422
+    payload["confirm_retention"] = True
+    response = console.put(url, json=payload, headers=ORIGIN)
+    assert response.status_code == 200 and response.json()["web_restart"]
+    state = console.app.state
+    assert state.settings.web_port != 18765
+    loaded = state.settings.with_overrides(state.preferences.path)
+    assert loaded.mqtt_base_topic == "west/zigbee2mqtt" and loaded.web_port == 18765
+    assert loaded.history_window == timedelta(days=2)
+    assert console.get("/api/v1/site").json()["brand_title"] == "环境中心"
+    assert console.get("/api/v1/snapshot").json()["web_subtitle"] == "一号楼"
+    data = console.get("/api/v1/history?period=all").json()
+    assert datetime.fromisoformat(data["to"]) - datetime.fromisoformat(data["from"]) == timedelta(days=2)
+
+
+def test_mqtt_credentials_stay_on_server(console):
+    assert login(console, "admin").is_success
+    state = console.app.state
+    state.settings.mqtt_username = "isolated-private-user"
+    url = "/api/v1/settings"
+    initial = console.get(url)
+    assert "isolated-private-user" not in initial.text
+    values = dict(initial.json()["values"], mqtt_host="new.example.org")
+    payload = {"revision": initial.json()["revision"], "values": values}
+    assert console.put(url, json=payload, headers=ORIGIN).status_code == 422
+    assert not state.preferences.path.exists()

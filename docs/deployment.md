@@ -34,7 +34,7 @@ CREATE DATABASE zems OWNER zems;
 
 ## 调整历史保留期
 
-编辑生效目录的 configs/zems.env，例如填写 `ZEMS_RETENTION_DAYS=30`。缩短周期前先确认备份，定时器每分钟启动的清理进程会立即读取新配置，删除窗口外的记录。延长周期只能保留仍在库中的数据和后续上报。发布版运行 `systemctl --user restart zems.target`，开发版重启 web 和 ingest 进程。使用 `zems check` 和页面底部的历史留存天数核对设置。
+管理员可从系统设置调整保留天数。网页保存的覆盖项优先，使用文件配置时先移除对应覆盖项，再编辑生效目录的 configs/zems.env，例如填写 `ZEMS_RETENTION_DAYS=30`。缩短周期前先确认备份，定时器每分钟启动的清理进程会立即读取新配置，删除窗口外的记录。延长周期只能保留仍在库中的数据和后续上报。发布版运行 `systemctl --user restart zems.target`，开发版重启 web 和 ingest 进程。使用 `zems check` 和页面底部的历史留存天数核对设置。
 
 ## 日常操作
 

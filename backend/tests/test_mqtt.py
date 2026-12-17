@@ -1,3 +1,4 @@
+import os
 import json
 import shutil
 import socket
@@ -135,3 +136,28 @@ def test_catalog_co2_through_broker(database, broker):
         co2 = next(item for item in result["series"] if item["measurement_type"] == "co2")
         assert co2["unit"] == "ppm" and co2["stats"]["mean"] == 620
         assert co2["expected_interval_seconds"] is None
+
+
+def test_live_retention_reload_preserves_broker_session(database, tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    monkeypatch.setattr("zems.mqtt.CONFIGS", tmp_path)
+    defaults = Settings(database_url="postgresql+psycopg:///zems_test", retention_days=7, mqtt_port=1883)
+    collector = Collector(defaults.model_copy(), database, defaults)
+    now = datetime.now(timezone.utc)
+    collector.last_maintenance = now.date()
+    path = tmp_path / "web.json"
+    path.write_text('{"web_title": "旧版配置"}')
+    collector.cleanup(now)
+    assert collector.ingestor.window == timedelta(days=7)
+    updated = tmp_path / "updated.json"
+    updated.write_text('{"retention_days": 21, "mqtt_port": 1885}')
+    os.utime(updated, (now.timestamp() + 1, now.timestamp() + 1))
+    updated.replace(path)
+    collector.cleanup(now)
+    assert collector.ingestor.window == timedelta(days=21)
+    assert collector.settings.mqtt_port == 1883
+    path.unlink()
+    collector.cleanup(now)
+    assert collector.settings.retention_days == 7
+    assert collector.ingestor.window == timedelta(days=7)

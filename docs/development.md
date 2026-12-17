@@ -36,9 +36,9 @@ Paho 建立 MQTT 5 持久会话，以 QoS 1 订阅 base_topic/#。单个采集�
 | --- | --- | --- |
 | POST /auth/login | username、password | 用户名、角色和会话 Cookie |
 | GET /auth/me，POST /auth/logout | 当前 Cookie | 用户信息或退出结果 |
-| GET /site | 无需登录 | 仅公开 web_title |
+| GET /site | 无需登录 | 仅公开 web_title、web_subtitle、brand_title |
 | GET /settings | admin | values、defaults 和 revision |
-| PUT /settings | admin、同源、revision 与完整 values | 保存覆盖参数并唤醒实时推送，版本冲突返回 409 |
+| PUT /settings | admin、同源、revision 与完整 values，缩短保留期需 confirm_retention=true | 保存覆盖参数并唤醒实时推送，版本冲突返回 409 |
 | GET /snapshot | 无 | generated_at、web_title、retention_days、metric_stale_seconds、room_revision、bridge、totals、ambient、devices 嵌套树 |
 | GET /history | period 取 15m、1h、6h、24h、7d、30d、all（完整保留期），默认 1h。或成对指定带时区的 start、end。可选 device_id、channel_id、sensor_id、statistics | from、to、bucket_seconds、truncated、series |
 | PATCH /resources/{kind}/{resource_id} | kind 为 devices、channels。name 最长 80，channels 另有 description 最长 400，传 null 清空 | id 和 name |
@@ -95,4 +95,4 @@ frontend/src/components/room/heatmap/field.ts 定义 SpatialModel 和模型注�
 
 ### Web 设置
 
-`web/preferences.py` 管理单 Web 进程的配置快照和串行写入，按 `config.WebOptions` 限定可编辑字段。扩展时同步调整前端 `pages/Settings.tsx` 和配置参考。运行期快照和 WebSocket 等待时间读取当前配置。独立采集和清理进程不读取 web.json。多实例部署需另行设计共享存储与跨进程通知。
+`web/preferences.py` 管理单 Web 进程的配置快照和串行写入，按 `config.WebOptions` 限定可编辑字段。扩展时同步调整前端 `pages/Settings.tsx` 和配置参考。运行期快照和 WebSocket 等待时间读取当前配置。采集器启动和清理程序使用 Settings.with_overrides()。采集器处理消息前检测 web.json 的修改时间，仅动态应用保留期。Web 启动时固定监听和认证选项。多实例部署需另行设计共享存储与跨进程通知。

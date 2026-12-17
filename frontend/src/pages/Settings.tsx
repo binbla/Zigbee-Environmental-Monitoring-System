@@ -1,17 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Check, Globe, Radio, RotateCcw, Save, Timer } from 'lucide-react'
-import { api, ApiError } from '../api/client'
-import { Empty, Heading } from '../components/Common'
+import { api, ApiError, type Branding } from '../api/client'
+import DeploymentSettings, {type Deployment, type Secrets} from './DeploymentSettings'
+import { Empty, Heading, Logo } from '../components/Common'
 import './settings.css'
 
-interface Options {
-  web_title: string
+interface Options extends Branding, Deployment {
   prefer_availability: boolean
   device_offline_seconds: number
   metric_stale_seconds: number
   ws_idle_refresh_seconds: number
 }
-interface RecordData { values: Options; defaults: Options; revision: string }
+interface RecordData { values: Options; defaults: Options; revision: string; configured: Secrets; web_restart: boolean }
 
 const intervals = [
   ['device_offline_seconds', '节点离线超时', '按通信时间判断时，超过此时长未收到有效数据的节点显示为离线。'],
@@ -24,13 +24,13 @@ export default function Settings({refresh}: {refresh: () => void}) {
   const [draft, setDraft] = useState<Options>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
+  const [saved, setSaved] = useState('')
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
     api<RecordData>('/settings', {signal: controller.signal}).then(data => {
-      setRecord(data); setDraft(data.values); setError(''); setSaved(false)
+      setRecord(data); setDraft(data.values); setError(''); setSaved('')
     }).catch(reason => { if (!controller.signal.aborted) setError(reason.message) })
     return () => controller.abort()
   }, [reload])
@@ -39,18 +39,22 @@ export default function Settings({refresh}: {refresh: () => void}) {
   if (!record || !draft) return <Empty message={error || '正在读取设置'} action={error && retry}/>
   const changed = (Object.keys(draft) as (keyof Options)[]).some(key => draft[key] !== record.values[key])
   function edit(values: Partial<Options>) {
-    setSaved(false)
+    setSaved('')
     setDraft(current => current && {...current, ...values})
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!draft || !record || saving) return
-    setSaving(true); setSaved(false); setError('')
+    const shorter = draft.retention_days < record.values.retention_days
+    if (shorter && !window.confirm(`确认将历史保留期从 ${record.values.retention_days} 天缩短至 ${draft.retention_days} 天？超期记录会被永久删除，请先备份。`)) return
+    const mqtt = (Object.keys(draft) as (keyof Options)[]).some(key =>
+      (key.startsWith('mqtt_') || key === 'telemetry_mode') && draft[key] !== record.values[key])
+    setSaving(true); setSaved(''); setError('')
     try {
       const result = await api<RecordData>('/settings', {
-        method: 'PUT', body: JSON.stringify({revision: record.revision, values: draft}),
+        method: 'PUT', body: JSON.stringify({revision: record.revision, values: draft, confirm_retention: shorter}),
       })
-      setRecord(result); setDraft(result.values); setSaved(true)
+      setRecord(result); setDraft(result.values); setSaved([mqtt && '采集器', result.web_restart && 'Web'].filter(Boolean).join('、') || 'live')
       document.title = result.values.web_title
       refresh()
     } catch (reason) {
@@ -59,19 +63,25 @@ export default function Settings({refresh}: {refresh: () => void}) {
   }
 
   return <>
-    <Heading label="管理控制台" title="系统设置" caption="保存后立即应用到所有在线控制台。"/>
+    <Heading label="管理控制台" title="系统设置" caption="网站与监控设置立即生效，连接参数在对应服务重启后应用。"/>
     <form className="settings" onSubmit={submit}>
       <fieldset disabled={saving}>
         <section className="panel">
           <h2><Globe size={18}/>网站标识</h2>
           <div className="site-config">
-            <label>网站标题<input required maxLength={64} value={draft.web_title}
+            <div className="brand-fields"><label>网站标题<input required maxLength={64} value={draft.web_title}
               onChange={e => edit({web_title: e.target.value})}/>
               <small>浏览器标签页和登录页公开显示，最多 64 个字符。</small>
             </label>
+            <label>网站副标题<input maxLength={96} value={draft.web_subtitle} placeholder="留空隐藏"
+              onChange={e => edit({web_subtitle: e.target.value})}/></label>
+            <label>Logo 旁标题<input maxLength={64} value={draft.brand_title} placeholder="留空跟随网站标题"
+              onChange={e => edit({brand_title: e.target.value})}/></label>
+            </div>
+            <div className="brand-preview"><Logo site={draft}/>
             <div className="tab-preview" aria-hidden="true">
               <span><Radio size={14}/><b>{draft.web_title.trim() || '网站标题'}</b>×</span>
-            </div>
+            </div></div>
           </div>
         </section>
         <section className="panel">
@@ -89,12 +99,18 @@ export default function Settings({refresh}: {refresh: () => void}) {
               onChange={e => edit({[key]: e.target.valueAsNumber})}/>秒</span>
           </label>)}
         </section>
+        <DeploymentSettings draft={draft} configured={record.configured} edit={edit}/>
+        <div className="settings-bottom">
         <div className="settings-actions">
           <button type="button" className="secondary" onClick={() => edit(record.defaults)}><RotateCcw size={14}/>恢复默认值</button>
-          <span role="status">{saved ? <><Check size={15}/>已保存并生效</> : changed ? '有未保存的修改' : ''}</span>
+          <span role="status">{saved ? <><Check size={15}/>{saved === 'live' ? '已保存并生效' : '已保存，请重启' + saved}</> : changed ? '有未保存的修改' : ''}</span>
           <button className="primary" disabled={!changed || !draft.web_title.trim()}><Save size={15}/>{saving ? '正在保存' : '保存设置'}</button>
         </div>
+        {(record.web_restart || (saved && saved !== 'live')) && <p className="settings-note">
+          在服务器执行 <code>systemctl --user restart zems.target</code> 后按新地址访问。手工运行时请重启对应进程。
+        </p>}
         {error && <div role="alert" className="form-error">{error} {retry}</div>}
+        </div>
       </fieldset>
     </form>
   </>

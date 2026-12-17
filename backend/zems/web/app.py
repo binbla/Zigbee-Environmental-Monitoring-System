@@ -29,9 +29,9 @@ def create_app(settings=None, engine=None, dist=DIST, preferences_path=CONFIGS /
             engine.dispose()
 
     app = FastAPI(title="ZEMS", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.settings = settings
     app.state.engine = engine
     app.state.preferences = preferences.Preferences(settings, preferences_path)
+    app.state.settings = app.state.preferences.started
     app.state.live = live.Live(engine, app.state.preferences)
     app.state.signin_limit = auth.SignInLimit()
     app.include_router(auth.router)

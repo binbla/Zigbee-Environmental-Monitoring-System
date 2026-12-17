@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, RadioTower } from 'lucide-react'
-import { api, type User } from '../api/client'
+import { api, type Branding, type User } from '../api/client'
 import { Logo } from '../components/Common'
 
-export default function Login({onLogin, busy, title}: {title: string; onLogin: (user: User) => void; busy: boolean}) {
+export default function Login({onLogin, busy, site}: {site: Branding; onLogin: (user: User) => void; busy: boolean}) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
@@ -19,18 +19,18 @@ export default function Login({onLogin, busy, title}: {title: string; onLogin: (
   }
   return <main className="login-shell">
     <section className="login-art" aria-hidden="true">
-      <Logo/>
+      <Logo site={site}/>
       <div className="radar"><div className="radar-ring ring-outer"/><div className="radar-ring ring-mid"/>
         <div className="radar-ring ring-inner"/><div className="radar-core"><RadioTower size={51} strokeWidth={1.4}/></div>
         <i className="radar-point point-one"/><i className="radar-point point-two"/><i className="radar-point point-three"/>
       </div>
-      <div className="art-caption"><p>{title}</p><span>Zigbee 环境观测平台</span></div>
+      <div className="art-caption"><p>{site.web_title}</p><span>{site.web_subtitle}</span></div>
     </section>
     <section className="login-form">
-      <div className="mobile-brand"><Logo/><p>{title}</p></div>
+      <div className="mobile-brand"><Logo site={site}/></div>
       <form onSubmit={submit}>
         <div className="heading-icon"><LockKeyhole size={21}/></div><h1>登录控制台</h1>
-        <p>使用 ZEMS 账户访问监控数据</p>
+        <p>使用授权账户访问监控数据</p>
         <label>用户名<input name="username" value={username} onChange={event => setUsername(event.target.value)}
           autoComplete="username" maxLength={64} required placeholder="输入用户名"/></label>
         <label>密码<span className="password-wrap">

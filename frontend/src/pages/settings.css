@@ -29,3 +29,28 @@
   .settings-actions { justify-content: space-between }
   .settings-actions span { order: 3; width: 100%; justify-content: end }
 }
+.brand-fields { flex: 1; min-width: 0; display: grid; gap: 12px }
+.brand-preview { width: 38%; display: grid; gap: 20px; min-width: 0; grid-template-columns: minmax(0,1fr) }
+.brand-preview .brand { min-width: 0 }
+.brand-preview .tab-preview { width: 100% }
+.settings h2 > span { margin-left: auto; color: var(--muted); font-size: 11px; font-weight: 500 }
+.deployment-grid, .secret-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); align-items: center; gap: 18px 26px; padding: 18px 0; border-top: 1px solid var(--rule) }
+.deployment-grid input:not([role=switch]), .deployment-grid select {
+  display: block; margin-top: 7px; width: 100%; padding: 9px 11px;
+  border: 1px solid var(--strong-rule); background: var(--bg); color: var(--text); border-radius: 7px;
+}
+.deployment-grid input:disabled { opacity: .65; cursor: not-allowed }
+.setting-toggle, .secret-list div { display: flex; justify-content: space-between; align-items: center; gap: 10px }
+.deployment-grid p, .settings-note { color: var(--muted); font-size: 12px; line-height: 1.7 }
+.settings-bottom .settings-note { margin: 8px 0 0 }
+.settings-note { margin-bottom: 16px; overflow-wrap: anywhere }
+.deployment-grid .full { grid-column: 1 / -1 }
+.secret-list { grid-template-columns: repeat(3,minmax(0,1fr)); font-size: 12px }
+.secret-list strong { color: var(--muted); font-weight: 500 }
+.settings-bottom { position: sticky; bottom: 8px; padding: 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); z-index: 1 }
+@media (max-width: 720px) {
+  .deployment-grid, .secret-list { grid-template-columns: minmax(0,1fr) }
+  .brand-preview { width: 100% }
+  .settings-actions span:empty { display: none }
+  .settings-bottom { padding: 8px }
+}

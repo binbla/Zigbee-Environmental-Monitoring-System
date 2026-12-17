@@ -60,10 +60,14 @@ export interface Device {
   zigbee_alias: string | null
   channels: Channel[]
 }
-export interface Snapshot {
+export interface Branding {
+  web_title: string
+  web_subtitle: string
+  brand_title: string
+}
+export interface Snapshot extends Branding {
   catalog: MetricDefinition[]
   generated_at: string
-  web_title: string
   retention_days: number
   metric_stale_seconds: number
   room_revision: number

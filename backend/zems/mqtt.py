@@ -8,7 +8,7 @@ from paho.mqtt.packettypes import PacketTypes
 from paho.mqtt.properties import Properties
 from sqlalchemy.exc import SQLAlchemyError
 
-from .config import Settings
+from .config import CONFIGS, Settings
 from .db import maintain, make_engine
 from .ingest import Ingestor
 from .protocol import Packet
@@ -18,7 +18,9 @@ log = logging.getLogger("zems.mqtt")
 
 
 class Collector:
-    def __init__(self, settings, engine):
+    def __init__(self, settings, engine, defaults=None):
+        self.defaults = defaults
+        self.revision = None
         self.settings = settings
         self.engine = engine
         self.ingestor = Ingestor(
@@ -47,6 +49,18 @@ class Collector:
         self.client.disconnect()
 
     def cleanup(self, now):
+        # A longer retention period must also reach the collector before daily cleanup.
+        if self.defaults:
+            path = CONFIGS / "web.json"
+            try:
+                revision = path.stat().st_mtime_ns
+            except FileNotFoundError:
+                revision = 0
+            if revision != self.revision:
+                current = self.defaults.with_overrides(path)
+                self.ingestor.window = current.history_window
+                self.settings.retention_days = current.retention_days
+                self.revision = revision
         if self.last_maintenance != now.date():
             with self.engine.begin() as connection:
                 maintain(connection, now, self.settings.history_window)
@@ -121,8 +135,9 @@ class Collector:
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    settings = Settings()
-    collector = Collector(settings, make_engine(settings))
+    defaults = Settings()
+    settings = defaults.with_overrides().model_copy()
+    collector = Collector(settings, make_engine(settings), defaults)
     signal.signal(signal.SIGINT, collector.request_stop)
     signal.signal(signal.SIGTERM, collector.request_stop)
     collector.run()

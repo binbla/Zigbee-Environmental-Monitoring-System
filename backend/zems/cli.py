@@ -32,7 +32,9 @@ def main():
         from .web.app import create_app
 
         settings = Settings()
-        uvicorn.run(create_app(settings), host=settings.web_host, port=settings.web_port)
+        app = create_app(settings)
+        active = app.state.settings
+        uvicorn.run(app, host=active.web_host, port=active.web_port)
         return
     else:
         from . import operations

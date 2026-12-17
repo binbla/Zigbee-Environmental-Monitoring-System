@@ -35,6 +35,8 @@ ZEMS_DATABASE_URL='postgresql+psycopg://zems:REPLACE_ME@db.example.org:5432/zems
 | ZEMS_MQTT_CA_FILE | 未设置 | 默认使用系统 CA。可用绝对路径或相对 configs 的 PEM 文件。安装脚本复制 configs 顶层 *.pem，请只放需要的 CA。 |
 | ZEMS_TELEMETRY_MODE | snapshot | 缓存发布用 snapshot。reported 还需当前 MQTT 连接的 Bridge 信息证明 cache_state=false。 |
 | ZEMS_WEB_TITLE | ZEMS · 机房环境监测 | 浏览器标签页与登录页公开显示的标题，1–64 个字符。 |
+| ZEMS_WEB_SUBTITLE | 环境监测系统 | 登录页和 Logo 下方的副标题，最多 96 个字符，留空隐藏。 |
+| ZEMS_BRAND_TITLE | 空 | 登录页和控制台 Logo 旁标题及页脚名称，最多 64 个字符，留空跟随网站标题。 |
 | ZEMS_WEB_HOST | 127.0.0.1 | HTTP 绑定地址。0.0.0.0 会监听所有 IPv4 接口，浏览器要用真实主机名。 |
 | ZEMS_WEB_PORT | 8765 | HTTP 和 WebSocket 共用的端口，1–65535。 |
 | ZEMS_WEB_ORIGIN | 未设置 | 默认从请求协议和 Host 计算。使用反代时填写浏览器 Origin，含协议、域名及非默认端口，无路径。 |
@@ -44,11 +46,20 @@ ZEMS_DATABASE_URL='postgresql+psycopg://zems:REPLACE_ME@db.example.org:5432/zems
 | ZEMS_METRIC_STALE_SECONDS | 90 | 正整数。按接收时间计算的读数有效秒数，总览均值和热力图共用。 |
 | ZEMS_WS_IDLE_REFRESH_SECONDS | 20 | 1–86400 秒。无事件时重新计算并推送快照，同时检查登录会话。 |
 
-Bridge 未在线时节点始终为未知。默认优先的 availability 没有独立超时，因此节点可能在线而读数已过期。上述四项由 Web 进程读取，修改后重启 Web 并刷新页面即可。
+Bridge 未在线时节点始终为未知。默认优先的 availability 没有独立超时，因此节点可能在线而读数已过期。通过页面修改上述四项立即生效。
 
 ## 系统设置
 
-管理员通过「系统设置」编辑网站标题、是否优先使用 availability、节点离线超时、读数有效期、WebSocket 空闲刷新间隔。保存后当前 Web 服务会推送新快照。已打开的登录页刷新后显示新标题。观察员使用相同的监控参数，无法访问设置接口。
+管理员在「系统设置」管理 zems.env 中的常规参数。观察员无法访问设置接口。网站标题、副标题和 Logo 标题公开显示，留空的 Logo 标题自动跟随网站标题。
+
+| 类别 | 应用时间 |
+| --- | --- |
+| 网站及节点监控 | 保存后立即推送至在线控制台，已打开的登录页刷新后更新。 |
+| 历史保留期 | 立即更新查询范围，采集器下次处理消息时读取，清理程序下次运行执行。缩短时需确认，超期记录删除后无法恢复。 |
+| MQTT 连接与遥测 | 保存后执行 `systemctl --user restart zems-ingest.service`。使用自定义 CA 时只填写已放入 configs 的 PEM 文件名。 |
+| Web 监听、Origin 和 Cookie | 保存后执行 `systemctl --user restart zems-web.service`，按新地址访问。 |
+
+手工托管时重启对应进程。网页不会调用 systemctl。数据库 URL、MQTT 用户名和密码只在服务器的 secrets.env 修改，接口只提供已配置标志。已有 MQTT 凭据时，为防止把凭据转发到未经批准的服务器，Broker 主机、端口、TLS 和 CA 同样只能在 zems.env 中修改。首次启用 MQTT 凭据前，将这四项需要保留的网页覆盖值移入 zems.env，并清除 web.json 中对应字段。
 
 Web 进程需要对 configs 目录有写权限。保存时以 0600 权限原子替换本机 `configs/web.json`，仅记录与启动默认值不同的字段。例如：
 
@@ -59,9 +70,9 @@ Web 进程需要对 configs 目录有写权限。保存时以 0600 权限原子�
 }
 ```
 
-这些字段优先于启动时的环境变量和 dotenv 文件。未覆盖项沿用启动配置。点击「恢复默认值」后再保存会移除覆盖文件。必须手工恢复时，先停止 Web，备份并移走 web.json，再启动 Web。运行 `zems check` 可核对最终生效值。请勿在服务运行时同时手工编辑覆盖文件。
+这些字段优先于启动时的环境变量和 dotenv 文件。未覆盖项沿用启动配置。点击「恢复默认值」后再保存会移除覆盖文件。手工恢复时，先停止服务并备份 web.json，再更正配置。运行 `zems check` 可核对最终生效值。请勿在服务运行时同时手工编辑覆盖文件。
 
-在线更新及保留配置重装都会保留 web.json，换机时随 configs 一起备份。数据库连接、MQTT、监听地址、认证及数据保留期仍通过部署配置管理。
+在线更新及保留配置重装都会保留 web.json，换机时随 configs 一起备份。恢复错误监听设置时，建议仅移除 web.json 中相关字段，避免意外缩短历史保留期。
 
 ## 其他文件与开发变量
 

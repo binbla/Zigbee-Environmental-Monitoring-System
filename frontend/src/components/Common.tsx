@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowUpRight, ChevronRight, CircuitBoard, Cpu, Layers3, PencilLine, Radio, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { api, type MetricDefinition, type Channel, type Device, type Resource, type Snapshot, type Status } from '../api/client'
+import { api, type Branding, type MetricDefinition, type Channel, type Device, type Resource, type Snapshot, type Status } from '../api/client'
 import { activeSensors, age, channelName, deviceName, number, readings, statuses } from '../format'
 
-export function Logo() {
+export function Logo({site}: {site?: Branding}) {
+  const name = site?.brand_title || site?.web_title || 'ZEMS'
+  const subtitle = site?.web_subtitle ?? '环境监测系统'
   return <div className="brand"><div className="brand-mark"><CircuitBoard size={23} strokeWidth={2.25}/></div>
-    <div><strong>ZEMS</strong><small>环境监测系统</small></div>
+    <div className="brand-text"><strong title={name}>{name}</strong>
+      {subtitle && <small title={subtitle}>{subtitle}</small>}</div>
   </div>
 }
 
