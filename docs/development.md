@@ -38,7 +38,7 @@ export function Assets({open}: {open: (id: string) => void}) {
 
 平面和三维视图共用物件点击回调。建议未来硬件模块按房间与稳定的物件 ID 关联资产，独立处理权限、库存和详情。标注通过 markers 提供位置、颜色和 React 标签。sceneLayer 接收 React Three Fiber 场景节点，planLayer 接收平面 DOM，legend 接收图例。用 point(room, position) 将布局坐标转换为 Three.js 坐标。传入 plan 和 onPlanChange 可由外部页面控制平面模式。
 
-依赖方向为业务模块导入 spatial。空间层只处理几何、投影与交互。环境监测页面由 RoomPanel 将快照与布点组合成标注，通过上述图层接口挂载热力图。后端 Space 只校验 room 和 objects，Layout 增加版本、布点与绑定约束。现有 /api/v1/room 和数据库布局文档保持兼容，保存时仍需携带完整监测布局及 revision。
+依赖方向为业务模块导入 spatial。空间层只处理几何、投影与交互。环境监测页面由 RoomPanel 将快照与布点组合成标注，通过上述图层接口挂载热力图。后端 Space 只校验 room 和 objects，Layout 增加版本、布点与绑定约束。现有 /api/v1/room 和数据库布局文档保持兼容，保存时仍需携带完整监测布局及 revision。管理员用 GET /api/v1/room?include_source=true 获取可选的 source 字符串，PUT 时一并提交。后端验证 JSONC 解析结果与 layout 一致后在同一事务写入两者。不提交 source 的旧客户端保存时清空原文。后端解析入口是 web/layout_source.py，前端用 components/room/layoutSource.ts 和 jsonc-parser 按字段编辑。
 
 ## 采集与实时链路
 
@@ -84,7 +84,7 @@ npm --prefix frontend run build
 ./scripts/build-release.sh
 ```
 
-pytest 为各用例建临时 schema 并回收。MQTT 传输测试需要 PATH 中有 mosquitto，自动在临时端口启动独立实例。缺少测试库或 Broker 程序时相关用例跳过。发布脚本执行 npm ci 和生产构建，编译静态 ELF 启动器，在临时目录构建 wheel，用 [uv](https://docs.astral.sh/uv/concepts/projects/sync/) 锁文件导出带哈希的运行依赖，并按白名单打包。版本取自 pyproject.toml。发行前同步检查 README 示例、前端版本和 lock 文件。确认 zems.env 只含通用配置，room.json 不含现场绑定。不要直接压缩工作区。
+pytest 为各用例建临时 schema 并回收。MQTT 传输测试需要 PATH 中有 mosquitto，自动在临时端口启动独立实例。缺少测试库或 Broker 程序时相关用例跳过。发布脚本执行 npm ci 和生产构建，编译静态 ELF 启动器，在临时目录构建 wheel，用 [uv](https://docs.astral.sh/uv/concepts/projects/sync/) 锁文件导出带哈希的运行依赖，并按白名单打包。版本取自 pyproject.toml。发行前同步检查 README 示例、前端版本和 lock 文件。确认 zems.env 只含通用配置，room.jsonc 不含现场绑定。不要直接压缩工作区。
 
 新增接口应把鉴权放在路由，查询放在 web/queries，事务写入集中在 repository 或独立业务模块。不要从浏览器直接连接 Broker。
 
@@ -123,7 +123,7 @@ frontend/src/components/room/heatmap/field.ts 定义 SpatialModel 和模型注�
 
 维护者在 Linux 源码仓库运行。需要 Bash、Git、Python 3.11+ 和官方仓库的标签推送权限。首次使用前将 `scripts/release.sh` 和 `.github/workflows/release.yml` 提交并推送到 main，确保 GitHub Actions 已启用且允许发布任务写入仓库内容。工作流使用 GitHub 提供的临时令牌，本地无需 gh 或个人令牌。
 
-1. 核对 pyproject.toml、frontend/package.json 的正式版本 X.Y.Z，更新 uv.lock 和 frontend/package-lock.json。脚本沿用当前版本。检查提交中的 configs/room.json 和 configs/zems.env 是否适合公开，构建仅去除布局的通道绑定，保留名称和坐标。
+1. 核对 pyproject.toml、frontend/package.json 的正式版本 X.Y.Z，更新 uv.lock 和 frontend/package-lock.json。脚本沿用当前版本。检查提交中的 configs/room.jsonc 和 configs/zems.env 是否适合公开，构建去除布局的通道绑定和自定义注释，保留名称和坐标。
 2. 提交本次发布内容并推送到 origin/main。未提交的修改不会进入发布包。
 3. 在仓库根目录运行以下命令。
 

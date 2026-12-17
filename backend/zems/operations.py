@@ -17,10 +17,10 @@ def migration_config():
 
 
 def check():
-    from .web.layout import Layout
+    from .web.layout_source import load_template
 
     settings = Settings().with_overrides()
-    Layout.model_validate_json((CONFIGS / "room.json").read_bytes())
+    load_template(CONFIGS)
     if settings.mqtt_tls and settings.mqtt_ca_file:
         import ssl
         ssl.create_default_context(cafile=settings.mqtt_ca_file)

@@ -146,9 +146,7 @@ def test_point_source_and_legacy_binding(console, database):
     assert console.patch(f"/api/v1/resources/sensors/{second}", headers=ORIGIN, json={"name": "x"}).status_code == 422
     room = console.get("/api/v1/room").json()
     room["layout"]["version"] = 1
-    for probe in room["layout"]["probes"]:
-        probe["sensor_id"] = probe.pop("channel_id")
-    room["layout"]["probes"][0]["sensor_id"] = second
+    room["layout"]["probes"] = [dict(id="legacy-test", name="P", x=0, y=0, z=0, sensor_id=second)]
     saved = console.put("/api/v1/room", json=room, headers=ORIGIN).json()["layout"]
     assert saved["version"] == 2
     assert saved["probes"][0]["channel_id"] == point["id"]
@@ -309,3 +307,24 @@ def test_large_probe_layout_round_trip(console, version):
             assert record == result.json()
             assert record["layout"]["version"] == 2
             assert len(record["layout"]["probes"]) == count
+
+
+def test_room_source_round_trip(console):
+    import json
+
+    assert login(console, "admin").is_success
+    url = "/api/v1/room?include_source=true"
+    data = console.get(url).json()
+    assert data["source"]
+    data["layout"]["probes"] = []
+    source = "// 调试注释\n" + json.dumps(data["layout"])[:-1] + ", /* end */ }"
+    data["source"] = source
+    saved = console.put("/api/v1/room", json=data, headers=ORIGIN)
+    assert saved.is_success
+    assert console.get(url).json()["source"] == source
+    assert "source" not in console.get("/api/v1/room").json()
+    bad = saved.json()
+    bad["layout"]["room"]["name"] = "changed"
+    assert console.put("/api/v1/room", json=bad, headers=ORIGIN).status_code == 422
+    assert login(console, "viewer").is_success
+    assert "source" not in console.get(url).json()

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Download, Plus, Save, Trash2, Upload, X } from 'lucide-react'
 import { api } from '../../api/client'
+import { layoutSource, parseLayoutSource } from './layoutSource'
 import DraftMap from './DraftMap'
 import { kindNames, renderedItem, type ItemKind, type Position, type RoomItem, type Rotation } from '../../spatial'
 import type { Layout, Reading, SavedRoom } from './model'
@@ -8,7 +9,7 @@ import type { Layout, Reading, SavedRoom } from './model'
 type Tab = 'room' | 'objects' | 'probes' | 'json'
 const tabs: {key: Tab; title: string}[] = [
   {key: 'room', title: '房间'}, {key: 'objects', title: '物件'},
-  {key: 'probes', title: '监测点'}, {key: 'json', title: 'JSON'},
+  {key: 'probes', title: '监测点'}, {key: 'json', title: 'JSONC'},
 ]
 const axes = [{key: 'x', title: 'X · 左右'}, {key: 'y', title: 'Y · 纵深'}, {key: 'z', title: 'Z · 高度'}] as const
 const fanSizes = [{key: 'width', title: '直径'}, {key: 'depth', title: '厚度'}] as const
@@ -39,7 +40,7 @@ export default function RoomEditor({record, readings, close, saved, probeLimit}:
   const [tab, setTab] = useState<Tab>('probes')
   const [objectId, setObjectId] = useState(layout.objects[0]?.id || '')
   const [probeId, setProbeId] = useState(layout.probes[0]?.id || '')
-  const [raw, setRaw] = useState(() => JSON.stringify(layout, null, 2))
+  const [raw, setRaw] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const object = layout.objects.find(item => item.id === objectId)
@@ -51,7 +52,10 @@ export default function RoomEditor({record, readings, close, saved, probeLimit}:
   }, [])
 
   function selectTab(key: Tab) {
-    if (key === 'json' && tab !== 'json') setRaw(JSON.stringify(layout, null, 2))
+    if (key === tab) return
+    if (tab === 'json' && raw !== layoutSource(record, layout)
+      && !window.confirm('离开会放弃未保存的 JSONC 修改。确定离开？')) return
+    if (key === 'json') setRaw(layoutSource(record, layout))
     setError('')
     setTab(key)
   }
@@ -82,10 +86,10 @@ export default function RoomEditor({record, readings, close, saved, probeLimit}:
   }
 
   function download() {
-    const objectUrl = URL.createObjectURL(new Blob([tab === 'json' ? raw : JSON.stringify(layout, null, 2)], {type: 'application/json'}))
+    const objectUrl = URL.createObjectURL(new Blob([raw], {type: 'application/jsonc'}))
     const link = document.createElement('a')
     link.href = objectUrl
-    link.download = 'zems-room.json'
+    link.download = 'zems-room.jsonc'
     link.click()
     setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
   }
@@ -95,17 +99,16 @@ export default function RoomEditor({record, readings, close, saved, probeLimit}:
     setSaving(true)
     setError('')
     try {
-      let document: unknown = layout
-      if (tab === 'json') {
-        try { document = JSON.parse(raw) }
-        catch { throw new Error('JSON 格式无效，请检查括号和逗号') }
-      }
+      const source = tab === 'json' ? raw : layoutSource(record, layout)
+      if (new Blob([source]).size > 200_000) throw new Error('布局文件不能超过 200 KB')
+      const document = tab === 'json' ? parseLayoutSource(source) : layout
+      const legacy = document && typeof document === 'object' && 'version' in document && document.version === 1
       if (document && typeof document === 'object' && 'probes' in document
           && Array.isArray(document.probes) && document.probes.length > probeLimit) {
-        throw new Error(`布局中有 ${document.probes.length} 个布点，最多支持 ${probeLimit} 个。请检查 JSON 的 probes 数组。`)
+        throw new Error(`布局中有 ${document.probes.length} 个布点，最多支持 ${probeLimit} 个。请检查 JSONC 的 probes 数组。`)
       }
       const result = await api<SavedRoom>('/room', {
-        method: 'PUT', body: JSON.stringify({revision: record.revision, layout: document}),
+        method: 'PUT', body: JSON.stringify({revision: record.revision, layout: document, source: legacy ? undefined : source}),
       })
       saved(result)
     } catch (reason) { setError(reason instanceof Error ? reason.message : '保存失败') }
@@ -185,8 +188,8 @@ export default function RoomEditor({record, readings, close, saved, probeLimit}:
       </div>}
 
       {tab === 'json' && <div className="room-editor-fields">
-        <div className="room-json-actions"><button type="button" className="secondary" onClick={download}><Download size={15}/> 导出 JSON</button>
-          <label className="secondary room-file"><Upload size={15}/> 导入 JSON<input type="file" accept=".json,application/json" onChange={async event => {
+        <div className="room-json-actions"><button type="button" className="secondary" onClick={download}><Download size={15}/> 导出 JSONC</button>
+          <label className="secondary room-file"><Upload size={15}/> 导入 JSONC<input type="file" accept=".jsonc,.json,application/jsonc,application/json" onChange={async event => {
             const file = event.target.files?.[0]
             if (!file) return
             if (file.size > 200_000) {setError('布局文件不能超过 200 KB'); return}
@@ -194,7 +197,7 @@ export default function RoomEditor({record, readings, close, saved, probeLimit}:
             catch {setError('无法读取布局文件')}
           }}/></label>
         </div>
-        <label>结构化布局<textarea className="room-json" spellCheck={false} rows={13} required value={raw}
+        <label>JSONC 布局（支持 //、/* … */ 注释和尾逗号）<textarea className="room-json" spellCheck={false} rows={13} required value={raw}
           onChange={event => setRaw(event.target.value)}/></label>
       </div>}
       {error && <p role="alert" className="form-error">{error}</p>}

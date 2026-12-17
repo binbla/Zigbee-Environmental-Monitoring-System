@@ -155,5 +155,6 @@ room_layouts = table(
     sa.Column("slug", sa.String(48), primary_key=True),
     sa.Column("revision", sa.Integer, nullable=False),
     sa.Column("layout", JSONB, nullable=False),
+    sa.Column("source", sa.Text),
     sa.Column("updated_at", utc, nullable=False),
 )

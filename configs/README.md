@@ -76,7 +76,7 @@ Web 进程需要对 configs 目录有写权限。保存时以 0600 权限原子�
 
 ## 其他文件与开发变量
 
-- [room.json](room.json) 是主机房未保存时读取的模板。所有 JSON 字段和单位见[布局指南](../docs/room-layout.md)。持久布局存入数据库。
+- [room.jsonc](room.jsonc) 是未保存布局时读取的模板。支持 // 行注释、/* … */ 块注释和尾逗号。缺少此文件时兼容旧版 room.json。所有 JSONC 字段和单位见[布局指南](../docs/room-layout.md)。持久布局存入数据库。
 - [alembic.ini](alembic.ini) 的 script_location 指向迁移目录，prepend_sys_path 使源码包可导入，path_separator 使用系统路径分隔符。连接由 Python 配置提供。
 - systemd/ 中 target 的 Wants 定义启动集合，PartOf 传播停止与重启。ExecStart 通过 %h 定位用户启动器，Restart 和 RestartSec 让失败进程等待 5 秒重启，UMask 限制新文件权限，NoNewPrivileges 禁止提权。清理任务为 oneshot，OnCalendar 每分钟触发，AccuracySec 为 1 秒。改 unit 后运行 `systemctl --user daemon-reload`。
 - 源码专有的 frontend/vite.config.ts 配置 React 插件、开发时 /api 的 HTTP 与 WS 代理、图表与 Three.js 分块。修改 Web 端口后同步修改代理。frontend/tsconfig.json 指定 ES2022、DOM、ESNext、Bundler 模块解析、React JSX、严格检查、Node 类型和输入文件，跳过第三方声明检查，由 Vite 负责输出。frontend 根目录同名软链接供工具自动发现。

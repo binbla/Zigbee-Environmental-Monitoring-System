@@ -35,14 +35,14 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
 
   useEffect(() => {
     const controller = new AbortController()
-    api<SavedRoom>('/room', {signal: controller.signal}).then(value => {
+    api<SavedRoom>(isAdmin ? '/room?include_source=true' : '/room', {signal: controller.signal}).then(value => {
       setRecord(current => current && current.revision > value.revision ? current : value)
       setError('')
     }).catch(reason => {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '机房布局暂时无法读取')
     })
     return () => controller.abort()
-  }, [snapshot.room_revision, reload])
+  }, [snapshot.room_revision, reload, isAdmin])
 
   const values = useMemo(() => pointReadings(snapshot), [snapshot])
   const layout = record?.layout

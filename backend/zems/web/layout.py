@@ -49,5 +49,6 @@ class LegacyLayout(Space):
 
 
 class SaveLayout(DocumentModel):
+    source: str | None = Field(default=None, max_length=200_000)
     revision: int = Field(ge=0, lt=2**31 - 1)
     layout: Layout | LegacyLayout = Field(discriminator="version")

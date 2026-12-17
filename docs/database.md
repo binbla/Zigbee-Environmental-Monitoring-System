@@ -33,7 +33,7 @@ users ──< web_sessions            mqtt_sessions ──< mqtt_receipts
 | pending_alias_messages | id，alias 索引，topic，received_at，retained，value JSONB | 未解析别名的候选消息，最多 512 条。只重放两分钟内的候选。 |
 | users | id，唯一 username，password_hash，role，enabled | Argon2id 密码哈希，角色 admin / viewer，可禁用。 |
 | web_sessions | token_digest 主键，user_id，expires_at 索引 | 只存令牌摘要，删除用户级联移除会话，成功登录时清理过期会话。 |
-| room_layouts | slug 主键，revision，layout JSONB，updated_at | main 保存当前布局。接口验证绑定存在性，revision 用于乐观锁，只保存当前版本。 |
+| room_layouts | slug 主键，revision，layout JSONB，source TEXT 可空，updated_at | main 保存当前布局。接口验证绑定存在性，revision 用于乐观锁，只保存当前版本。 |
 | alembic_version | version_num | Alembic 迁移游标，ZEMS 要求独立数据库或独占 schema。 |
 
 Endpoint 范围 1–224。计算 `bus = (endpoint - 1) >> 5`，例如 EP32 属于 0，EP33 属于 1。低五位是临时枚举序号，数据库不存其物理映射。已完成 Interview 的 ZEMS-ZED 清单出现 Endpoint 消失或支持的指标集合变化时，旧记录退役，新实例可继续使用相同 Endpoint。仅交换两颗同规格探头无法从相同的 Cluster 集合推断，需人工复核。
@@ -71,7 +71,7 @@ FROM pg_partition_tree('measurements') WHERE isleaf;
 
 ## 迁移约定
 
-0001 建采集结构，0002 增保留索引，0003 加账号、会话和事务通知，0004 加机房布局，0005 引入指标目录和外键。修改模型后在临时库执行下列命令，审查生成脚本，尤其是分区、触发器、部分索引和降级数据损失。已发布迁移保持不变。
+0001 建采集结构，0002 增保留索引，0003 加账号、会话和事务通知，0004 加机房布局，0005 引入指标目录和外键，0006 为 room_layouts 增加可空的 JSONC 原文，原有 JSONB 保持不变。修改模型后在临时库执行下列命令，审查生成脚本，尤其是分区、触发器、部分索引和降级数据损失。已发布迁移保持不变。
 
 ```bash
 uv run alembic -c configs/alembic.ini revision --autogenerate -m 'describe change'

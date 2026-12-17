@@ -37,7 +37,7 @@ mkdir -p "$root/configs"
 cp -R backend frontend docs README.md "$root/"
 cp -R configs/systemd configs/alembic.ini configs/README.md configs/secrets.env.example "$root/configs/"
 if [[ $cfg == configs ]]; then
-    cp configs/{zems.env,secrets.env,room.json} "$root/configs/"
+    cp configs/{zems.env,secrets.env,room.jsonc} "$root/configs/"
     for pem in configs/*.pem; do [[ ! -f $pem ]] || cp "$pem" "$root/configs/"; done
 fi
 export UV_PYTHON_INSTALL_DIR=$root/python UV_PYTHON_BIN_DIR=$root/python-bin UV_NO_CACHE=1

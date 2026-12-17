@@ -5,11 +5,12 @@ from sqlalchemy.dialects.postgresql import insert
 from .. import models as m
 from ..config import CONFIGS
 from .auth import require_origin, require_user
+from .layout_source import load_template, parse_layout
 from .layout import Layout, LegacyLayout, SaveLayout
 from pydantic import ValidationError
 
 
-DEFAULT = Layout.model_validate_json((CONFIGS / "room.json").read_text(encoding="utf-8"))
+DEFAULT, TEMPLATE = load_template(CONFIGS)
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_user)])
 KEY = "main"
 
@@ -40,17 +41,22 @@ def convert_layout(connection, layout, *, existing=False):
 
 
 @router.get("/room")
-def read_room(request: Request):
+def read_room(request: Request, include_source: bool = False, user=Depends(require_user)):
+    table = m.room_layouts.c
+    columns = [table.revision, table.layout]
+    editable = include_source and user["role"] == "admin"
+    if editable:
+        columns.append(table.source)
     with request.app.state.engine.connect() as connection:
-        found = connection.execute(sa.select(m.room_layouts.c.revision, m.room_layouts.c.layout).where(
+        found = connection.execute(sa.select(*columns).where(
             m.room_layouts.c.slug == KEY,
         )).mappings().one_or_none()
         if not found:
-            return {"revision": 0, "layout": DEFAULT.model_dump()}
+            return {"revision": 0, "layout": DEFAULT.model_dump(), **({"source": TEMPLATE} if editable else {})}
         data = found["layout"]
         if data["version"] == 1:
             data = convert_layout(connection, LegacyLayout.model_validate(data), existing=True)
-        return {"revision": found["revision"], "layout": data}
+        return {**found, "layout": data}
 
 
 @router.put("/room")
@@ -58,10 +64,16 @@ def save_room(request: Request, body: SaveLayout, user=Depends(require_user)):
     require_origin(request)
     if user["role"] != "admin":
         raise HTTPException(403, "只有管理员可以保存机房布局")
+    if body.source is not None:
+        try:
+            if "\x00" in body.source or parse_layout(body.source) != body.layout:
+                raise ValueError
+        except (ValueError, RecursionError) as error:
+            raise HTTPException(422, "JSONC 原文无效或与布局不一致") from error
     with request.app.state.engine.begin() as connection:
         layout = convert_layout(connection, body.layout)
         bound = {probe.channel_id for probe in layout.probes if probe.channel_id is not None}
-        values = {"revision": body.revision + 1, "layout": layout.model_dump(mode="json"), "updated_at": sa.func.now()}
+        values = {"source": body.source, "revision": body.revision + 1, "layout": layout.model_dump(mode="json"), "updated_at": sa.func.now()}
         known = set(connection.scalars(sa.select(m.channels.c.id).where(m.channels.c.id.in_(bound))))
         if known != bound:
             raise HTTPException(422, "绑定的监测点不存在，请重新选择")
@@ -76,4 +88,4 @@ def save_room(request: Request, body: SaveLayout, user=Depends(require_user)):
         ).mappings().one_or_none()
     if result is None:
         raise HTTPException(409, "布局已被更新，请重新载入后再编辑")
-    return dict(result)
+    return {**result, **({"source": body.source} if body.source is not None else {})}

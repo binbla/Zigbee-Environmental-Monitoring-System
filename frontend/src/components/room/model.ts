@@ -5,7 +5,7 @@ import type { Attribute, Snapshot, Status } from '../../api/client'
 export type RenderMode = 'solid' | 'glass' | 'heat'
 export interface Probe extends Position { id: string; name: string; channel_id: number | null }
 export interface Layout extends Space { version: 2; probes: Probe[] }
-export interface SavedRoom { revision: number; layout: Layout }
+export interface SavedRoom { revision: number; layout: Layout; source?: string | null }
 export interface Display { names: boolean; probes: boolean; readings: boolean }
 export interface Reading {
   channelId: number

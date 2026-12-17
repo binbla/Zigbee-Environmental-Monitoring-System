@@ -22,18 +22,20 @@ npm --prefix frontend run build
 cp -R frontend/dist "$out/frontend/"
 cp backend/migrations/{env.py,script.py.mako} "$out/backend/migrations/"
 cp backend/migrations/versions/*.py "$out/backend/migrations/versions/"
-cp -R configs/{README.md,room.json,alembic.ini,zems.env,secrets.env.example,systemd} "$out/configs/"
+cp -R configs/{README.md,room.jsonc,alembic.ini,zems.env,secrets.env.example,systemd} "$out/configs/"
 # Channel IDs belong to the source database only.
-uv run --locked python - "$out/configs/room.json" <<'PYTHON'
+uv run --locked python - "$out/configs/room.jsonc" <<'PYTHON'
 from pathlib import Path
 import sys
-from zems.web.layout import Layout
+from zems.web.layout_source import parse_layout
 
 path = Path(sys.argv[1])
-layout = Layout.model_validate_json(path.read_bytes())
+layout = parse_layout(path.read_text(encoding="utf-8-sig"))
 for probe in layout.probes:
     probe.channel_id = None
-path.write_text(layout.model_dump_json(indent=2) + "\n")
+# Never distribute operator comments or site-specific bindings.
+path.write_text("// ZEMS 房间布局，单位为米。channel_id 为 null 表示未绑定。\n"
+                + layout.model_dump_json(indent=2) + "\n", encoding="utf-8")
 PYTHON
 cp scripts/{install,uninstall,update}.sh scripts/update.py README.md "$out/"
 mkdir -p "$out/docs"

@@ -93,8 +93,11 @@ def prepare(stage, target):
     run(*install, "--require-hashes", "--only-binary", ":all:", "-r", stage / "requirements.txt", env=env)
     run(*install, "--no-deps", stage / f"zems-{target}-py3-none-any.whl", env=env)
     for path in (ROOT / "configs").iterdir():
-        if path.name in ("zems.env", "secrets.env", "room.json", "web.json") or path.suffix == ".pem":
+        if path.name in ("zems.env", "secrets.env", "room.json", "room.jsonc", "web.json") or path.suffix == ".pem":
             shutil.copyfile(path, stage / "configs" / path.name)
+    # The old installation keeps its files during the swap. Validate its actual template.
+    if (ROOT / "configs/room.json").exists() and not (ROOT / "configs/room.jsonc").exists():
+        (stage / "configs/room.jsonc").unlink(missing_ok=True)
     if output(py, "-I", "-m", "zems.cli", "--version", env=env) != target:
         raise ValueError("安装包版本不一致")
     run(py, "-I", "-m", "zems.cli", "check", env=env)

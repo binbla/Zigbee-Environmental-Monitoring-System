@@ -1,4 +1,5 @@
-
+// ZEMS 房间布局模板。数据库已有布局时，请在网页的 JSONC 页导入并保存。
+// 坐标单位为米，从左下角起算，X 向右、Y 向后、Z 向上。
 {
   "room": {
     "name": "机房",
@@ -6,6 +7,7 @@
     "width": 23.25,
     "height": 3
   },
+  // 布点使用独立 ID。channel_id 为本数据库的监测点编号，未绑定填 null。
   "probes": [
     {"x": 3.75, "y": 8.5, "z": 0.25, "id": "probe-b01-t1", "name": "B01-T1", "channel_id": null},
     {"x": 3.75, "y": 8.5, "z": 0.75, "id": "probe-b01-t2", "name": "B01-T2", "channel_id": null},
@@ -87,6 +89,7 @@
     {"x": 19.5, "y": 1.5, "z": 1.25, "id": "probe-a08-t3", "name": "A08-T3", "channel_id": null},
     {"x": 19.5, "y": 1.5, "z": 1.75, "id": "probe-a08-t4", "name": "A08-T4", "channel_id": null}
   ],
+  // 物件的 x、y 为底面中心，z 为底面离地高度，rotation 为水平旋转角度。
   "objects": [
     {
       "x": 2,
