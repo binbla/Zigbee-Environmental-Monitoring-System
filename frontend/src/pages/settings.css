@@ -1,0 +1,31 @@
+.settings { max-width: 980px }
+.settings fieldset { padding: 0; margin: 0; border: 0; min-width: 0; display: grid; gap: 16px }
+.settings .panel { padding: 0 22px }
+.settings h2 { display: flex; gap: 10px; align-items: center; font-size: 15px; padding: 18px 0 }
+.settings h2 svg, .tab-preview svg { color: var(--lime); flex: none }
+.settings label { font-weight: 600; font-size: 13px }
+.settings small { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; font-weight: 400 }
+.setting-row, .site-config { display: flex; justify-content: space-between; align-items: center; gap: 26px; padding: 18px 0; border-top: 1px solid var(--rule) }
+.site-config label { flex: 1 }
+.settings input { border: 1px solid var(--strong-rule); background: var(--bg); color: var(--text); border-radius: 7px; padding: 9px 11px; min-width: 0 }
+.site-config input { display: block; width: 100%; margin: 9px 0 }
+.tab-preview { width: 38%; padding: 12px 14px 0; background: var(--bg); border-radius: 9px 9px 0 0; border-bottom: 4px solid var(--surface-3) }
+.tab-preview span { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--surface-3); border-radius: 8px 8px 0 0; color: var(--muted) }
+.tab-preview b { flex: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 500; font-size: 12px; color: var(--text) }
+.setting-duration { display: flex; align-items: center; gap: 9px; color: var(--muted); font-weight: 400 }
+.setting-duration input { width: 105px; font-family: var(--mono) }
+.settings input[role=switch] { appearance: none; width: 40px; height: 23px; flex: none; padding: 3px; border-radius: 16px; background: var(--strong-rule); cursor: pointer }
+.settings input[role=switch]::before { display: block; content: ''; border-radius: 50%; width: 15px; height: 15px; background: var(--text) }
+.settings input[role=switch]:checked { background: var(--lime) }
+.settings input[role=switch]:checked::before { transform: translateX(17px); background: var(--bg) }
+.settings-actions, .settings-actions span { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.settings-actions span { margin-left: auto; font-size: 12px; color: var(--lime); gap: 4px }
+@media (max-width: 650px) {
+  .settings .panel { padding: 0 14px }
+  .site-config { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px }
+  .tab-preview { width: 100% }
+  .setting-row { gap: 10px }
+  .setting-duration input { width: 78px }
+  .settings-actions { justify-content: space-between }
+  .settings-actions span { order: 3; width: 100%; justify-content: end }
+}

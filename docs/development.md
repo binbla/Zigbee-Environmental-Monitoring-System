@@ -36,7 +36,10 @@ Paho 建立 MQTT 5 持久会话，以 QoS 1 订阅 base_topic/#。单个采集�
 | --- | --- | --- |
 | POST /auth/login | username、password | 用户名、角色和会话 Cookie |
 | GET /auth/me，POST /auth/logout | 当前 Cookie | 用户信息或退出结果 |
-| GET /snapshot | 无 | generated_at、retention_days、metric_stale_seconds、room_revision、bridge、totals、ambient、devices 嵌套树 |
+| GET /site | 无需登录 | 仅公开 web_title |
+| GET /settings | admin | values、defaults 和 revision |
+| PUT /settings | admin、同源、revision 与完整 values | 保存覆盖参数并唤醒实时推送，版本冲突返回 409 |
+| GET /snapshot | 无 | generated_at、web_title、retention_days、metric_stale_seconds、room_revision、bridge、totals、ambient、devices 嵌套树 |
 | GET /history | period 取 15m、1h、6h、24h、7d、30d、all（完整保留期），默认 1h。或成对指定带时区的 start、end。可选 device_id、channel_id、sensor_id、statistics | from、to、bucket_seconds、truncated、series |
 | PATCH /resources/{kind}/{resource_id} | kind 为 devices、channels。name 最长 80，channels 另有 description 最长 400，传 null 清空 | id 和 name |
 | GET /room，PUT /room | 写入 revision 和 layout | 已保存的 revision 与 layout |
@@ -88,3 +91,8 @@ VALUES
 ## 扩展空间模型
 
 frontend/src/components/room/heatmap/field.ts 定义 SpatialModel 和模型注册表。模型工厂接收米制测点及显示半径，返回按三维位置查询 value 和 alpha 的函数。新建模型模块，注册模型键，并在目录的 heat_model 选用该键。idw.ts 负责首版距离加权。paintHeat 和 voxelGrid 复用采样函数及色阶，HeatVolume.tsx 负责三维纹理和光线步进。切换指标、测点值或显示半径时重新采样。改变视角或不透明度时复用体素。
+
+
+### Web 设置
+
+`web/preferences.py` 管理单 Web 进程的配置快照和串行写入，按 `config.WebOptions` 限定可编辑字段。扩展时同步调整前端 `pages/Settings.tsx` 和配置参考。运行期快照和 WebSocket 等待时间读取当前配置。独立采集和清理进程不读取 web.json。多实例部署需另行设计共享存储与跨进程通知。

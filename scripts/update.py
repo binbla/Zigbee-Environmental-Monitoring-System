@@ -93,7 +93,7 @@ def prepare(stage, target):
     run(*install, "--require-hashes", "--only-binary", ":all:", "-r", stage / "requirements.txt", env=env)
     run(*install, "--no-deps", stage / f"zems-{target}-py3-none-any.whl", env=env)
     for path in (ROOT / "configs").iterdir():
-        if path.name in ("zems.env", "secrets.env", "room.json") or path.suffix == ".pem":
+        if path.name in ("zems.env", "secrets.env", "room.json", "web.json") or path.suffix == ".pem":
             shutil.copyfile(path, stage / "configs" / path.name)
     if output(py, "-I", "-m", "zems.cli", "--version", env=env) != target:
         raise ValueError("安装包版本不一致")

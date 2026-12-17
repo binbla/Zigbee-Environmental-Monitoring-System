@@ -16,8 +16,8 @@ router = APIRouter()
 
 
 class Live:
-    def __init__(self, engine, settings):
-        self.settings = settings
+    def __init__(self, engine, preferences):
+        self.preferences = preferences
         self.engine = engine
         self.listeners = set()
         self.pending = asyncio.Event()
@@ -26,7 +26,7 @@ class Live:
 
     def read(self):
         with self.engine.connect() as connection:
-            return snapshot(connection.execution_options(isolation_level="REPEATABLE READ"), self.settings)
+            return snapshot(connection.execution_options(isolation_level="REPEATABLE READ"), self.preferences.current)
 
     async def listen(self):
         while True:
@@ -92,7 +92,7 @@ async def live_socket(socket: WebSocket):
             }), timeout=5)
             waiting = asyncio.create_task(queue.get())
             ready, _ = await asyncio.wait(
-                (disconnect, waiting), timeout=view.settings.ws_idle_refresh_seconds,
+                (disconnect, waiting), timeout=view.preferences.current.ws_idle_refresh_seconds,
                 return_when=asyncio.FIRST_COMPLETED,
             )
             if disconnect in ready:

@@ -3,7 +3,7 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, RadioTower } from 'lucide-react'
 import { api, type User } from '../api/client'
 import { Logo } from '../components/Common'
 
-export default function Login({onLogin, busy}: {onLogin: (user: User) => void; busy: boolean}) {
+export default function Login({onLogin, busy, title}: {title: string; onLogin: (user: User) => void; busy: boolean}) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
@@ -24,10 +24,10 @@ export default function Login({onLogin, busy}: {onLogin: (user: User) => void; b
         <div className="radar-ring ring-inner"/><div className="radar-core"><RadioTower size={51} strokeWidth={1.4}/></div>
         <i className="radar-point point-one"/><i className="radar-point point-two"/><i className="radar-point point-three"/>
       </div>
-      <div className="art-caption"><p>机房环境监测</p><span>Zigbee 环境观测平台</span></div>
+      <div className="art-caption"><p>{title}</p><span>Zigbee 环境观测平台</span></div>
     </section>
     <section className="login-form">
-      <div className="mobile-brand"><Logo/></div>
+      <div className="mobile-brand"><Logo/><p>{title}</p></div>
       <form onSubmit={submit}>
         <div className="heading-icon"><LockKeyhole size={21}/></div><h1>登录控制台</h1>
         <p>使用 ZEMS 账户访问监控数据</p>

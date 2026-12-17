@@ -19,7 +19,9 @@ def migration_config():
 def check():
     from .web.layout import Layout
 
-    settings = Settings()
+    from .web.preferences import Preferences
+
+    settings = Preferences(Settings(), CONFIGS / "web.json").current
     Layout.model_validate_json((CONFIGS / "room.json").read_bytes())
     if settings.mqtt_tls and settings.mqtt_ca_file:
         import ssl
@@ -29,6 +31,7 @@ def check():
             raise SystemExit("PostgreSQL 14+ required")
         name, schema = conn.execute(sa.text("select current_database(), current_schema()")).one()
         print(f"PostgreSQL {name} / {schema} OK")
+    print(f"网站标题 {settings.web_title}")
     print(f"历史保留 {settings.retention_days} 天")
     print(f"优先使用 availability {settings.prefer_availability}，节点超时 {settings.device_offline_seconds} 秒，"
           f"读数有效期 {settings.metric_stale_seconds} 秒，WebSocket 空闲刷新 {settings.ws_idle_refresh_seconds} 秒")

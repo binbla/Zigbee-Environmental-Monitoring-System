@@ -34,6 +34,7 @@ ZEMS_DATABASE_URL='postgresql+psycopg://zems:REPLACE_ME@db.example.org:5432/zems
 | ZEMS_MQTT_TLS | false | true 启用服务端证书校验，需配合 TLS 端口。 |
 | ZEMS_MQTT_CA_FILE | 未设置 | 默认使用系统 CA。可用绝对路径或相对 configs 的 PEM 文件。安装脚本复制 configs 顶层 *.pem，请只放需要的 CA。 |
 | ZEMS_TELEMETRY_MODE | snapshot | 缓存发布用 snapshot。reported 还需当前 MQTT 连接的 Bridge 信息证明 cache_state=false。 |
+| ZEMS_WEB_TITLE | ZEMS · 机房环境监测 | 浏览器标签页与登录页公开显示的标题，1–64 个字符。 |
 | ZEMS_WEB_HOST | 127.0.0.1 | HTTP 绑定地址。0.0.0.0 会监听所有 IPv4 接口，浏览器要用真实主机名。 |
 | ZEMS_WEB_PORT | 8765 | HTTP 和 WebSocket 共用的端口，1–65535。 |
 | ZEMS_WEB_ORIGIN | 未设置 | 默认从请求协议和 Host 计算。使用反代时填写浏览器 Origin，含协议、域名及非默认端口，无路径。 |
@@ -44,6 +45,23 @@ ZEMS_DATABASE_URL='postgresql+psycopg://zems:REPLACE_ME@db.example.org:5432/zems
 | ZEMS_WS_IDLE_REFRESH_SECONDS | 20 | 1–86400 秒。无事件时重新计算并推送快照，同时检查登录会话。 |
 
 Bridge 未在线时节点始终为未知。默认优先的 availability 没有独立超时，因此节点可能在线而读数已过期。上述四项由 Web 进程读取，修改后重启 Web 并刷新页面即可。
+
+## 系统设置
+
+管理员通过「系统设置」编辑网站标题、是否优先使用 availability、节点离线超时、读数有效期、WebSocket 空闲刷新间隔。保存后当前 Web 服务会推送新快照。已打开的登录页刷新后显示新标题。观察员使用相同的监控参数，无法访问设置接口。
+
+Web 进程需要对 configs 目录有写权限。保存时以 0600 权限原子替换本机 `configs/web.json`，仅记录与启动默认值不同的字段。例如：
+
+```json
+{
+  "web_title": "北区机房",
+  "device_offline_seconds": 180
+}
+```
+
+这些字段优先于启动时的环境变量和 dotenv 文件。未覆盖项沿用启动配置。点击「恢复默认值」后再保存会移除覆盖文件。必须手工恢复时，先停止 Web，备份并移走 web.json，再启动 Web。运行 `zems check` 可核对最终生效值。请勿在服务运行时同时手工编辑覆盖文件。
+
+在线更新及保留配置重装都会保留 web.json，换机时随 configs 一起备份。数据库连接、MQTT、监听地址、认证及数据保留期仍通过部署配置管理。
 
 ## 其他文件与开发变量
 

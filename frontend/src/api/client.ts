@@ -63,6 +63,7 @@ export interface Device {
 export interface Snapshot {
   catalog: MetricDefinition[]
   generated_at: string
+  web_title: string
   retention_days: number
   metric_stale_seconds: number
   room_revision: number

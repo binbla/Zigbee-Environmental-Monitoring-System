@@ -2,13 +2,14 @@ import { version } from '../package.json'
 import { StrictMode, lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { Activity, ChartNoAxesCombined, ChevronRight, CircuitBoard, LayoutDashboard, LogOut, Moon, Sun } from 'lucide-react'
+import { Activity, ChartNoAxesCombined, ChevronRight, CircuitBoard, LayoutDashboard, LogOut, Moon, Settings2, Sun } from 'lucide-react'
 import { api, type Snapshot, type User } from './api/client'
 import { Empty, Logo } from './components/Common'
 import { useLive } from './hooks/useLive'
 import Login from './pages/Login'
 import './styles.css'
 
+const Settings = lazy(() => import('./pages/Settings'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 const DeviceList = lazy(() => import('./pages/Devices').then(page => ({default: page.DeviceList})))
@@ -19,6 +20,7 @@ const links = [
   {to: '/', name: '环境总览', icon: LayoutDashboard},
   {to: '/devices', name: '设备节点', icon: CircuitBoard},
   {to: '/history', name: '历史分析', icon: ChartNoAxesCombined},
+  {to: '/settings', name: '系统设置', icon: Settings2},
 ]
 
 function Console({user, logout, theme, toggleTheme}: {
@@ -29,9 +31,12 @@ function Console({user, logout, theme, toggleTheme}: {
   const [logoutError, setLogoutError] = useState('')
   const page = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [page.pathname])
-  const active = page.pathname.startsWith('/history') ? '历史分析' : page.pathname === '/' ? '环境总览' : '设备节点'
+  const active = page.pathname === '/settings' ? '系统设置' : page.pathname.startsWith('/history') ? '历史分析' : page.pathname === '/' ? '环境总览' : '设备节点'
   const snapshot = requested && (!live.snapshot || Date.parse(requested.generated_at) > Date.parse(live.snapshot.generated_at))
     ? requested : live.snapshot
+  useEffect(() => {
+    if (snapshot?.web_title) document.title = snapshot.web_title
+  }, [snapshot?.web_title])
   const refresh = () => { api<Snapshot>('/snapshot').then(setRequested).catch(() => undefined) }
   const props = snapshot && {snapshot, theme, connection: live.connection, isAdmin: user.role === 'admin', refresh}
 
@@ -43,7 +48,7 @@ function Console({user, logout, theme, toggleTheme}: {
   return <div className="console">
     <aside className="sidebar">
       <Link to="/" className="brand-link" aria-label="返回总览"><Logo/></Link>
-      <nav aria-label="主导航">{links.map(({to, name, icon: Icon}) => <NavLink end={to === '/'} to={to} key={to}
+      <nav aria-label="主导航">{links.filter(link => link.to !== '/settings' || user.role === 'admin').map(({to, name, icon: Icon}) => <NavLink aria-label={name} title={name} end={to === '/'} to={to} key={to}
         className={({isActive}) => 'nav-link ' + ((isActive || (to === '/devices' && /^\/(sensors|channels)\//.test(page.pathname))) ? 'current' : '')}>
         <Icon size={18}/><span>{name}</span>
       </NavLink>)}</nav>
@@ -74,6 +79,7 @@ function Console({user, logout, theme, toggleTheme}: {
             <Route path="/channels/:id" element={<ChannelDetail {...props}/>}/>
             <Route path="/sensors/:id" element={<SensorDetail {...props}/>}/>
             <Route path="/history" element={<HistoryPage {...props}/>}/>
+            {user.role === 'admin' && <Route path="/settings" element={<Settings refresh={refresh}/>}/>}
             <Route path="*" element={<Navigate to="/" replace/>}/>
           </Routes>
         </Suspense> : <Empty message={live.error || '正在读取采集数据'} action={live.error && <button className="secondary" onClick={refresh}>重新加载</button>}/>}
@@ -85,6 +91,18 @@ function Console({user, logout, theme, toggleTheme}: {
 
 function App() {
   const [user, setUser] = useState<User | null>(null)
+  const [title, setTitle] = useState(document.title)
+  useEffect(() => {
+    if (user) return
+    const controller = new AbortController()
+    api<{web_title: string}>('/site', {signal: controller.signal}).then(site => {
+      if (!controller.signal.aborted) {
+        document.title = site.web_title
+        setTitle(site.web_title)
+      }
+    }).catch(() => undefined)
+    return () => controller.abort()
+  }, [user])
   const [busy, setBusy] = useState(true)
   const [theme, setTheme] = useState(() => localStorage.getItem('zems-theme') === 'light' ? 'light' : 'dark')
   useEffect(() => {
@@ -98,7 +116,7 @@ function App() {
     return () => controller.abort()
   }, [])
   return user ? <Console user={user} logout={() => setUser(null)} theme={theme}
-    toggleTheme={() => setTheme(value => value === 'dark' ? 'light' : 'dark')}/> : <Login onLogin={setUser} busy={busy}/>
+    toggleTheme={() => setTheme(value => value === 'dark' ? 'light' : 'dark')}/> : <Login title={title} onLogin={setUser} busy={busy}/>
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App/></BrowserRouter></StrictMode>)

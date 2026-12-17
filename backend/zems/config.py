@@ -1,9 +1,9 @@
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,7 +12,18 @@ ROOT = Path(os.environ["ZEMS_ROOT"]) if "ZEMS_ROOT" in os.environ else Path(__fi
 CONFIGS = ROOT / "configs"
 
 
-class Settings(BaseSettings):
+class WebOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    web_title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64,
+                                               pattern=r"^[^\x00-\x1f\x7f]+$")] = "ZEMS · 机房环境监测"
+    prefer_availability: bool = True
+    device_offline_seconds: int = Field(default=90, ge=1)
+    metric_stale_seconds: int = Field(default=90, ge=1)
+    ws_idle_refresh_seconds: int = Field(default=20, ge=1, le=86400)
+
+
+class Settings(BaseSettings, WebOptions):
     model_config = SettingsConfigDict(
         env_prefix="ZEMS_", env_file=(CONFIGS / "zems.env", CONFIGS / "secrets.env"),
         extra="forbid", hide_input_in_errors=True,
@@ -39,10 +50,6 @@ class Settings(BaseSettings):
     web_port: int = Field(default=8765, ge=1, le=65535)
     web_origin: str | None = None
     secure_cookie: bool = False
-    prefer_availability: bool = True
-    device_offline_seconds: int = Field(default=90, ge=1)
-    metric_stale_seconds: int = Field(default=90, ge=1)
-    ws_idle_refresh_seconds: int = Field(default=20, ge=1, le=86400)
 
     @field_validator("mqtt_base_topic")
     @classmethod

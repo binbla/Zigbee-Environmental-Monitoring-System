@@ -5,15 +5,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from ..config import ROOT, Settings
+from ..config import CONFIGS, ROOT, Settings
 from ..db import make_engine
-from . import auth, live, rooms, routes
+from . import auth, live, preferences, rooms, routes
 
 
 DIST = ROOT / "frontend" / "dist"
 
 
-def create_app(settings=None, engine=None, dist=DIST):
+def create_app(settings=None, engine=None, dist=DIST, preferences_path=CONFIGS / "web.json"):
     settings = settings or Settings()
     engine = engine or make_engine(settings)
 
@@ -31,9 +31,11 @@ def create_app(settings=None, engine=None, dist=DIST):
     app = FastAPI(title="ZEMS", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.engine = engine
-    app.state.live = live.Live(engine, settings)
+    app.state.preferences = preferences.Preferences(settings, preferences_path)
+    app.state.live = live.Live(engine, app.state.preferences)
     app.state.signin_limit = auth.SignInLimit()
     app.include_router(auth.router)
+    app.include_router(preferences.router)
     app.include_router(routes.router)
     app.include_router(rooms.router)
     app.include_router(live.router)

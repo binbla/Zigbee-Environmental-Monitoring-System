@@ -137,9 +137,10 @@ export default function RoomScene(props: RoomViewProps & {reset: number}) {
   const elements = useMemo(() => new Map<string, HTMLDivElement>(), [])
   const annotations: Annotation[] = []
   if (display.names) for (const item of objects) {
-    if (item.kind === 'door') continue
+    // Leave the doorway clear above the lintel for a sensor label.
+    const labelHeight = item.kind === 'door' ? item.height * .32 : item.height + .085
     annotations.push({
-      id: item.id, position: point(room, {...item, z: item.z + item.height + .085}),
+      id: item.id, position: point(room, {...item, z: item.z + labelHeight}),
       content: <span className={'model-item-name ' + item.kind}>{item.name}</span>,
     })
   }

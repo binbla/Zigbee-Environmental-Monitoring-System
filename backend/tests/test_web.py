@@ -30,7 +30,7 @@ def console(database, tmp_path):
     source.send("bridge/devices", inventory())
     source.send(ALIAS, {"temperature_ep1": 24.5, "humidity_ep1": 51})
     settings = Settings(database_url="postgresql+psycopg:///zems_test", web_origin=None, secure_cookie=False, retention_days=7)
-    app = create_app(settings, engine=database, dist=tmp_path)
+    app = create_app(settings, engine=database, dist=tmp_path, preferences_path=tmp_path / "web.json")
     with TestClient(app) as client:
         yield client
 
@@ -188,3 +188,53 @@ def test_status_windows_and_availability(console, database):
     assert console.get("/api/v1/snapshot").json()["totals"]["online"] == 1
     settings.prefer_availability = False
     assert console.get("/api/v1/snapshot").json()["totals"]["offline"] == 1
+
+
+def test_preferences_access_and_validation(console):
+    url = "/api/v1/settings"
+    assert set(console.get("/api/v1/site").json()) == {"web_title"}
+    assert console.get(url).status_code == 401
+    assert login(console, "viewer").is_success
+    assert console.get(url).status_code == 403
+    assert console.put(url, json={}, headers=ORIGIN).status_code == 403
+    assert login(console, "admin").is_success
+    original = console.get(url).json()
+    assert set(original["values"]) == {"web_title", "prefer_availability", "metric_stale_seconds",
+                                       "device_offline_seconds", "ws_idle_refresh_seconds"}
+    payload = {"revision": original["revision"], "values": original["values"]}
+    assert console.put(url, json=payload).status_code == 403
+    for invalid in [{"web_title": "  "}, {"web_title": "a\nb"}, {"metric_stale_seconds": 0},
+                    {"ws_idle_refresh_seconds": 86401}, {"database_url": "x"}, {"prefer_availability": 1}]:
+        payload["values"] = {**original["values"], **invalid}
+        assert console.put(url, json=payload, headers=ORIGIN).status_code == 422
+    assert console.get(url).json() == original
+
+
+def test_preferences_live_persist_conflict_and_reset(console):
+    from zems.web.preferences import Preferences
+
+    assert login(console, "admin").is_success
+    url = "/api/v1/settings"
+    original = console.get(url).json()
+    payload = {"revision": original["revision"], "values": {
+        **original["values"], "web_title": "  一楼机房  ", "metric_stale_seconds": 137,
+    }}
+    with console.websocket_connect("/api/v1/live", headers=ORIGIN) as socket:
+        socket.receive_json()
+        response = console.put(url, json=payload, headers=ORIGIN)
+        assert response.status_code == 200
+        for _ in range(3):
+            pushed = socket.receive_json()["data"]
+            if pushed["web_title"] == "一楼机房":
+                break
+        assert pushed["web_title"] == "一楼机房"
+        assert pushed["metric_stale_seconds"] == 137
+    assert console.get("/api/v1/site").json() == {"web_title": "一楼机房"}
+    assert console.get("/api/v1/snapshot").json()["metric_stale_seconds"] == 137
+    assert console.put(url, json=payload, headers=ORIGIN).status_code == 409
+    path = console.app.state.preferences.path
+    assert Preferences(console.app.state.settings, path).current.web_title == "一楼机房"
+    assert "database_url" not in path.read_text()
+    payload = {"revision": response.json()["revision"], "values": original["defaults"]}
+    assert console.put(url, json=payload, headers=ORIGIN).json() == original
+    assert not path.exists()

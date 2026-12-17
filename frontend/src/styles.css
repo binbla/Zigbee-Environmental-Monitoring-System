@@ -464,3 +464,7 @@ h1, h2, p { margin: 0 }
 
 @media (min-width: 1000px) { .kpis:has(> :nth-child(5)) { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) } }
 .tile-readings { flex-wrap: wrap }
+.art-caption p, .mobile-brand p { overflow-wrap: anywhere }
+@media (max-width: 410px) {
+  .sidebar nav:has(a[href="/settings"]) .nav-link { padding: 0 2px; flex-direction: column; gap: 2px }
+}
