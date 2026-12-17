@@ -3,6 +3,7 @@ import { ArrowUpRight, Box, Crosshair, Flame, Layers3, LocateFixed, Map as MapIc
 import { Link } from 'react-router-dom'
 import { api, type Snapshot } from '../../api/client'
 import { localTime, number } from '../../format'
+import type { CameraView } from './SceneCamera'
 import { FloorPlan, type RoomViewProps } from './FloorPlan'
 import { pointReadings, freshReadings, type Display, type RenderMode, type SavedRoom } from './model'
 import { createField, models, type Sample } from './heatmap/field'
@@ -34,6 +35,11 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
   const [mode, setMode] = useState<RenderMode>('glass')
   const [plan, setPlan] = useState(() => window.matchMedia('(max-width: 640px)').matches)
   const [reset, setReset] = useState(0)
+  const [cameraView, setCameraView] = useState<CameraView>('overview')
+  function orient(view: CameraView) {
+    setCameraView(view)
+    setReset(value => value + 1)
+  }
   const [display, setDisplay] = useState<Display>({names: true, probes: true, readings: true})
   const [slice, setSlice] = useState<number | null>(null)
   const [editing, setEditing] = useState<SavedRoom | null>(null)
@@ -55,7 +61,7 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
   const [selected, setSelected] = useState('')
   const [volume, setVolume] = useState(true)
   const [opacity, setOpacity] = useState(.65)
-  const [radius, setRadius] = useState(2.5)
+  const [radius, setRadius] = useState(1)
   const options = snapshot.catalog.filter(item => models.has(item.heat_model || ''))
   const definition = options.find(item => item.key === selected) || options[0]
   const points: Sample[] = []
@@ -97,20 +103,29 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
     {view && layout ? <div className="room-body">
       <div className="room-viewport">
         <div className="room-stage-toolbar">
-          <span><ScanLine size={13}/>{plan ? '平面俯视' : '45° 正交视角'}</span>
+          <span><ScanLine size={13}/>{plan ? '平面俯视' : '自由视角'}</span>
           <div>
+            {!plan && <select className="scene-action" aria-label="切换相机视角" value=""
+              onChange={event => orient(event.target.value as CameraView)}>
+              <option value="" disabled>视角</option>
+              <option value="overview">45° 总览</option>
+              <option value="top">顶视</option>
+              <option value="front">正视</option>
+              <option value="side">侧视</option>
+            </select>}
             <button type="button" className="scene-action" onClick={() => setPlan(value => !value)}>
               {plan ? <Box size={14}/> : <MapIcon size={14}/>} {plan ? '切换 3D' : '平面图'}
             </button>
-            {!plan && <button type="button" className="scene-action" onClick={() => setReset(value => value + 1)}
+            {!plan && <button type="button" className="scene-action" onClick={() => orient('overview')}
               title="重置视角" aria-label="重置视角"><Crosshair size={15}/></button>}
           </div>
         </div>
         {plan ? <FloorPlan {...view}/> : <SceneBoundary fallback={<FloorPlan {...view}/>}>
           <Suspense fallback={<FloorPlan {...view}/>}>
-            <RoomScene {...view} reset={reset}/>
+            <RoomScene {...view} reset={reset} view={cameraView}/>
           </Suspense>
         </SceneBoundary>}
+        {!plan && <div className="camera-hint"><span>左键旋转 · 右键平移 · 滚轮缩放</span><span>单指旋转 · 双指平移或缩放</span></div>}
         <div className="room-stage-footer">
           <span><i className="scene-swatch racks"/> 服务器机柜</span>
           <span><i className="scene-swatch switches"/> 交换机柜</span>

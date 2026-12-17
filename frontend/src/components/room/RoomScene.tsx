@@ -1,13 +1,14 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Line, OrbitControls } from '@react-three/drei'
-import { CanvasTexture, DoubleSide, OrthographicCamera, SRGBColorSpace, Vector3 } from 'three'
+import { Line } from '@react-three/drei'
+import { CanvasTexture, DoubleSide, type Group, SRGBColorSpace, Vector3 } from 'three'
 import type { RoomViewProps } from './FloorPlan'
 import { ProbeLabel } from './ProbeLabel'
 import { freshReadings, renderedItem, type Dimensions, type Position, type RenderMode, type RoomItem } from './model'
 import { paintHeat, type Field } from './heatmap/field'
 import HeatVolume from './heatmap/HeatVolume'
 
+import { SceneCamera, type CameraView } from './SceneCamera'
 import { Block } from './Block'
 import { Furniture, isFurniture } from './Furniture'
 
@@ -18,12 +19,19 @@ function point(room: Dimensions, location: Position): [number, number, number] {
 }
 
 function RoomShell({room, glass}: {room: Dimensions; glass: boolean}) {
+  const floor = useRef<Group>(null)
+  const direction = useMemo(() => new Vector3(), [])
+  useFrame(({camera}) => {
+    if (floor.current) floor.current.visible = camera.getWorldDirection(direction).y <= 0
+  })
   const {width: w, depth: d, height: h} = room
   const edge = glass ? '#3d92ae' : '#3f6376'
   const floorEdge = glass ? '#66c4e7' : '#528ca8'
   return <>
-    <Block position={[0, -0.105, 0]} size={[w + 0.1, 0.19, d + 0.1]} color="#172d3a" edge={floorEdge}/>
-    <gridHelper args={[1, 18, '#35607b', '#274557']} position={[0, .003, 0]} scale={[w, 1, d]}/>
+    <group ref={floor}>
+      <Block position={[0, -0.105, 0]} size={[w + 0.1, 0.19, d + 0.1]} color="#172d3a" edge={floorEdge}/>
+      <gridHelper args={[1, 18, '#35607b', '#274557']} position={[0, .003, 0]} scale={[w, 1, d]}/>
+    </group>
     <Block position={[0, h / 2, -d / 2]} size={[w, h, .065]} color="#28516a" edge={edge} opacity={glass ? .18 : .58}/>
     <Block position={[-w / 2, h / 2, 0]} size={[.065, h, d]} color="#25475c" edge={edge} opacity={glass ? .18 : .57}/>
     <Block position={[w / 2, glass ? h * .22 : .09, 0]} size={[.065, glass ? h * .44 : .18, d]} color="#234357" edge={edge} opacity={glass ? .12 : .55}/>
@@ -86,24 +94,6 @@ function HeatPlane({room, field, height, opacity}: {room: Dimensions; field: Fie
   </mesh>
 }
 
-function CameraFit({room, reset}: {room: Dimensions; reset: number}) {
-  const camera = useThree(state => state.camera) as OrthographicCamera
-  const size = useThree(state => state.size)
-  const invalidate = useThree(state => state.invalidate)
-  const scale = Math.hypot(room.width, room.depth)
-  useEffect(() => {
-    camera.position.set(scale, scale * Math.SQRT2 + .75, scale)
-    camera.lookAt(0, .75, 0)
-    invalidate()
-  }, [camera, invalidate, reset, scale])
-  useEffect(() => {
-    camera.zoom = Math.min(size.width / (scale + .95), size.height / (scale * .72 + room.height * .8 + 1.45))
-    camera.updateProjectionMatrix()
-    invalidate()
-  }, [camera, size.width, size.height, room.height, scale, invalidate, reset])
-  return null
-}
-
 interface Annotation {
   id: string
   position: [number, number, number]
@@ -130,7 +120,7 @@ function ProjectLabels({annotations, elements}: {
   return null
 }
 
-export default function RoomScene(props: RoomViewProps & {reset: number}) {
+export default function RoomScene(props: RoomViewProps & {reset: number; view: CameraView}) {
   const {layout, mode, values, display, field, height, volume, opacity, reset, now} = props
   const {room, probes} = layout
   const objects = layout.objects.map(renderedItem)
@@ -150,14 +140,12 @@ export default function RoomScene(props: RoomViewProps & {reset: number}) {
       content: <ProbeLabel probe={probe} reading={values.get(probe.channel_id ?? -1)} display={display} now={now}/>,
     })
   }
-  return <div className="room-scene" role="group" aria-label="45 度机房模型">
+  return <div className="room-scene" role="group" aria-label="自由视角三维模型">
     <Canvas orthographic frameloop="demand" dpr={[1, 1.65]} camera={{position: [8, 12, 8], near: .1, far: 240}}
       gl={{alpha: true, antialias: true, powerPreference: 'low-power'}}>
       <ambientLight intensity={1.05}/>
       <directionalLight position={[6, 12, 5]} color="#b4e1f7" intensity={2.25}/>
-      <CameraFit room={room} reset={reset}/>
-      <OrbitControls makeDefault enableDamping enablePan={false} zoomSpeed={0.62} target={[0, .75, 0]}
-        minPolarAngle={Math.PI/7} maxPolarAngle={Math.PI*.475} minZoom={10} maxZoom={150} enableZoom/>
+      <SceneCamera key={`${reset}-${room.width}-${room.depth}-${room.height}`} room={room} view={props.view}/>
       <RoomShell room={room} glass={mode !== 'solid'}/>
       {mode === 'heat' && field && (volume
         ? <HeatVolume room={room} field={field} opacity={opacity}/>

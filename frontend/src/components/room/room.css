@@ -182,3 +182,19 @@ a.room-probe-card:hover { border-color: var(--outline) }
 .room-thermal input[type=range] { width: 100% }
 
 .room-thermal select { color: var(--text); background: var(--surface); border: 1px solid var(--strong-rule); border-radius: 6px }
+.room-scene canvas { cursor: grab }
+.room-scene canvas:active { cursor: grabbing }
+.room-stage-toolbar select.scene-action { width: 58px; cursor: pointer; color-scheme: dark }
+.camera-hint {
+  position: absolute; z-index: 3; bottom: 15px; right: 13px; pointer-events: none;
+  font-size: 10px; color: #a6c1d2; text-shadow: 0 1px 3px #101d27;
+}
+.camera-hint span:last-child { display: none }
+.room-viewport { container-type: inline-size }
+@container (max-width: 485px) {
+  .camera-hint { bottom: 43px; right: 9px }
+}
+@media (pointer: coarse) {
+  .camera-hint span:first-child { display: none }
+  .camera-hint span:last-child { display: inline }
+}
