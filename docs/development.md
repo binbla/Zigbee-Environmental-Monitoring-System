@@ -84,7 +84,7 @@ npm --prefix frontend run build
 ./scripts/build-release.sh
 ```
 
-pytest 为各用例建临时 schema 并回收。MQTT 传输测试需要 PATH 中有 mosquitto，自动在临时端口启动独立实例。缺少测试库或 Broker 程序时相关用例跳过。发布脚本执行 npm ci 和生产构建，编译静态 ELF 启动器，在临时目录构建 wheel，用 [uv](https://docs.astral.sh/uv/concepts/projects/sync/) 锁文件导出带哈希的运行依赖，并按白名单打包。版本取自 pyproject.toml。发行前同步检查 README 示例、前端版本和 lock 文件。确认 zems.env 只含通用配置，room.jsonc 不含现场绑定。不要直接压缩工作区。
+pytest 为各用例建临时 schema 并回收。MQTT 传输测试需要 PATH 中有 mosquitto，自动在临时端口启动独立实例。缺少测试库或 Broker 程序时相关用例跳过。发布脚本执行 npm ci 和生产构建，编译静态 ELF 启动器，在临时目录构建 wheel，用 [uv](https://docs.astral.sh/uv/concepts/projects/sync/) 锁文件导出带哈希的运行依赖，并按白名单打包。发布版本以 pyproject.toml 为准。前端构建使用 uv version --short 读取同一版本，npm 清单和锁文件只管理前端依赖。确认 zems.env 只含通用配置，room.jsonc 不含现场绑定。不要直接压缩工作区。
 
 新增接口应把鉴权放在路由，查询放在 web/queries，事务写入集中在 repository 或独立业务模块。不要从浏览器直接连接 Broker。
 
@@ -121,9 +121,9 @@ frontend/src/components/room/heatmap/field.ts 定义 SpatialModel 和模型注�
 
 ## 自动发布 GitHub Release
 
-维护者在 Linux 源码仓库运行。需要 Bash、Git、Python 3.11+ 和官方仓库的标签推送权限。首次使用前将 `scripts/release.sh` 和 `.github/workflows/release.yml` 提交并推送到 main，确保 GitHub Actions 已启用且允许发布任务写入仓库内容。工作流使用 GitHub 提供的临时令牌，本地无需 gh 或个人令牌。
+维护者在 Linux 源码仓库运行。需要 Bash、Git、uv、Python 3.11+ 和官方仓库的标签推送权限。首次使用前将 `scripts/release.sh` 和 `.github/workflows/release.yml` 提交并推送到 main，确保 GitHub Actions 已启用且允许发布任务写入仓库内容。工作流使用 GitHub 提供的临时令牌，本地无需 gh 或个人令牌。
 
-1. 核对 pyproject.toml、frontend/package.json 的正式版本 X.Y.Z，更新 uv.lock 和 frontend/package-lock.json。脚本沿用当前版本。检查提交中的 configs/room.jsonc 和 configs/zems.env 是否适合公开，构建去除布局的通道绑定和自定义注释，保留名称和坐标。
+1. 用 `uv version --bump patch`、`uv version --bump minor` 或 `uv version X.Y.Z` 升版。uv 更新 pyproject.toml 和 uv.lock，无需同步 npm 版本。检查提交中的 configs/room.jsonc 和 configs/zems.env 是否适合公开，构建去除布局的通道绑定和自定义注释，保留名称和坐标。
 2. 提交本次发布内容并推送到 origin/main。未提交的修改不会进入发布包。
 3. 在仓库根目录运行以下命令。
 

@@ -7,11 +7,7 @@ if grep -Eiq 'ZEMS_(DATABASE_URL|MQTT_USERNAME|MQTT_PASSWORD)[[:space:]]*=' conf
     exit 1
 fi
 uv sync --locked
-version=$(uv run --locked zems --version)
-[[ $(node -p "require('./frontend/package.json').version") == "$version" ]] || {
-    echo '前后端版本号不一致' >&2
-    exit 1
-}
+version=$(uv version --short)
 name=zems-$version-linux-x86_64
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT

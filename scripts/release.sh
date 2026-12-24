@@ -7,8 +7,6 @@ fail() { echo "$*" >&2; exit 1; }
 commit=$(git rev-parse HEAD)
 version=$(git show "$commit:pyproject.toml" | python3 -c 'import sys,tomllib; print(tomllib.load(sys.stdin.buffer)["project"]["version"])')
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "仅支持正式版 X.Y.Z，当前为 $version"
-frontend=$(git show "$commit:frontend/package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
-[[ $frontend == "$version" ]] || fail "版本不一致，前端 $frontend，后端 $version"
 tag=v$version
 echo "准备发布 $tag ($commit)"
 echo "附件 zems-$version-linux-x86_64.tar.gz 和对应 .sha256"
