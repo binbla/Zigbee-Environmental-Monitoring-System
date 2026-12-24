@@ -17,3 +17,6 @@ configs/*.pem
 *.p12
 *.pgpass
 /configs/web.json
+
+/configs/ai.local.json
+/configs/.ai-settings-*

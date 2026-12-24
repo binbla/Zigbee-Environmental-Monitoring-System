@@ -83,7 +83,7 @@ systemd 模式要求服务处于运行状态。预检查完成后才停服切换
 
 ## 备份、换机与升级
 
-1. 用 `systemctl --user stop zems.target` 停止发布服务。独立运行时停止 Web、采集及清理。保存配置和适配当前版本的发布包。机房布局可额外导出 JSON。
+1. 用 `systemctl --user stop zems.target` 停止发布服务。独立运行时停止 Web、采集及清理。保存配置和适配当前版本的发布包。空间布局可额外导出 JSON。
 2. 在有 PostgreSQL 客户端的运维机上指定连接环境 PGHOST、PGPORT、PGUSER、PGDATABASE，使用受保护的密码文件或交互认证。用 `pg_dump -Fc -f zems.backup` 备份并用 `pg_restore -l zems.backup` 检查清单。备份包含用户和有效会话，须加密保管，按现场数据政策处理备份生命周期。
 3. 同一外接库可直接复用。换库时先向目标空库执行 `pg_restore --exit-on-error --no-owner --no-acl -d "$PGDATABASE" zems.backup`，用目标对象所有者运行，再安装 ZEMS。不同主版本先在测试库演练恢复。不要把本机的 Socket 路径带到另一台服务器。
 4. 同机手工重装时先卸载，保留数据库与配置。比较新版本模板，补齐保留目录中的新参数，然后安装新包。重装会更新迁移配置、systemd 模板和说明文件。确认登录、最新读数、空间绑定和清理定时器。回退时停服，恢复升级前的库到单独空库，切回旧版配置和发布包。

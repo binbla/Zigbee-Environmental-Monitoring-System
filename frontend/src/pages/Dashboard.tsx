@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Activity, ArrowRight, CircuitBoard, Droplets, RadioTower, Thermometer, Timer, Wifi } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { MetricKind, Period, Snapshot } from '../api/client'
-import { ChangeLabel, DeviceTable, Heading, StatusBadge } from '../components/Common'
+import type { Period, Snapshot } from '../api/client'
+import { DeviceTable, Heading, StatusBadge } from '../components/Common'
 import RoomPanel from '../components/room/RoomPanel'
 import TrendPanel, { PeriodSelect } from '../components/Trends'
 import { useHistory } from '../hooks/useHistory'
@@ -31,11 +31,6 @@ export default function Dashboard({snapshot, theme, connection, isAdmin}: PagePr
   const headCount = totals.devices
   const onlineAngle = headCount ? 360 * totals.online / headCount : 0
   const offlineAngle = headCount ? 360 * totals.offline / headCount : 0
-  const delta = (kind: MetricKind) => {
-    const points = data?.series.find(item => item.measurement_type === kind && item.points.length > 1)?.points
-    return points ? points[points.length - 1][1] - points[0][1] : null
-  }
-
   return <>
     <Heading label="环境总览" title="实时监测概况" caption="环境指标、节点状态与采集链路">
       <Link to="/history" className="secondary">查看历史 <ArrowRight size={16}/></Link>
@@ -47,7 +42,6 @@ export default function Dashboard({snapshot, theme, connection, isAdmin}: PagePr
         return <section key={kind} title={description} className={'kpi ' + kind}>
           <div className="kpi-top"><span className="kpi-icon"><Icon size={18}/></span><h2>平均{label}</h2></div>
           <div className="kpi-bottom"><strong>{number(ambient[kind], decimals)}<small>{unit}</small></strong>
-            {delta(kind) !== null && <ChangeLabel value={delta(kind)!} unit={unit}/>}
           </div>
           <p>在线节点当前读数</p>
         </section>})}

@@ -2,9 +2,10 @@ import { version } from '../package.json'
 import { StrictMode, lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { Activity, ChartNoAxesCombined, ChevronRight, CircuitBoard, LayoutDashboard, LogOut, Moon, Settings2, Sun } from 'lucide-react'
+import { Activity, ChartNoAxesCombined, ChevronRight, CircuitBoard, LayoutDashboard, LogOut, Moon, Settings2, Sun, Bot } from 'lucide-react'
 import { api, type Branding, type Snapshot, type User } from './api/client'
 import { Empty, Logo } from './components/Common'
+import AiPanel from './components/AiPanel'
 import { useLive } from './hooks/useLive'
 import Login from './pages/Login'
 import './styles.css'
@@ -29,6 +30,8 @@ function Console({user, logout, theme, toggleTheme}: {
   const live = useLive(true, logout)
   const [requested, setRequested] = useState<Snapshot | null>(null)
   const [logoutError, setLogoutError] = useState('')
+  const [aiOpen, setAiOpen] = useState(false)
+  const [aiRevision, setAiRevision] = useState(0)
   const page = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [page.pathname])
   const active = page.pathname === '/settings' ? '系统设置' : page.pathname.startsWith('/history') ? '历史分析' : page.pathname === '/' ? '环境总览' : '设备节点'
@@ -63,6 +66,7 @@ function Console({user, logout, theme, toggleTheme}: {
     <div className="workspace">
       <header className="topbar"><div className="breadcrumb"><span>监控控制台</span><ChevronRight size={13}/><strong>{active}</strong></div>
         <div className="topbar-right">
+          <button className="icon-btn ai-toggle" aria-label="打开 AI 助手" aria-controls="ai-panel" aria-expanded={aiOpen} onClick={() => setAiOpen(value => !value)}><Bot size={18}/></button>
           <div className={'live-pill ' + live.status}><i/>{live.status === 'live' ? '实时连接' : live.status === 'degraded' ? '正在恢复连接' : '连接中'}</div>
           <button className="icon-btn theme" onClick={toggleTheme} title="切换显示主题" aria-label={theme === 'dark' ? '切换到亮色' : '切换到暗色'}>
             {theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}
@@ -79,13 +83,14 @@ function Console({user, logout, theme, toggleTheme}: {
             <Route path="/channels/:id" element={<ChannelDetail {...props}/>}/>
             <Route path="/sensors/:id" element={<SensorDetail {...props}/>}/>
             <Route path="/history" element={<HistoryPage {...props}/>}/>
-            {user.role === 'admin' && <Route path="/settings" element={<Settings refresh={refresh}/>}/>}
+            {user.role === 'admin' && <Route path="/settings" element={<Settings refresh={refresh} onAiSaved={() => setAiRevision(value => value + 1)}/>}/>}
             <Route path="*" element={<Navigate to="/" replace/>}/>
           </Routes>
         </Suspense> : <Empty message={live.error || '正在读取采集数据'} action={live.error && <button className="secondary" onClick={refresh}>重新加载</button>}/>}
         <footer className="footer"><Activity size={14}/><span>{snapshot?.brand_title || snapshot?.web_title} · v{version}</span>{snapshot && <span>历史留存 {snapshot.retention_days} 天</span>}</footer>
       </main>
     </div>
+    <AiPanel statusRevision={aiRevision} open={aiOpen} close={() => setAiOpen(false)}/>
   </div>
 }
 

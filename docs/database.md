@@ -71,7 +71,7 @@ FROM pg_partition_tree('measurements') WHERE isleaf;
 
 ## 迁移约定
 
-0001 建采集结构，0002 增保留索引，0003 加账号、会话和事务通知，0004 加机房布局，0005 引入指标目录和外键，0006 为 room_layouts 增加可空的 JSONC 原文，原有 JSONB 保持不变。修改模型后在临时库执行下列命令，审查生成脚本，尤其是分区、触发器、部分索引和降级数据损失。已发布迁移保持不变。
+0001 建采集结构，0002 增保留索引，0003 加账号、会话和事务通知，0004 加空间布局，0005 引入指标目录和外键，0006 为 room_layouts 增加可空的 JSONC 原文，原有 JSONB 保持不变。修改模型后在临时库执行下列命令，审查生成脚本，尤其是分区、触发器、部分索引和降级数据损失。已发布迁移保持不变。
 
 ```bash
 uv run alembic -c configs/alembic.ini revision --autogenerate -m 'describe change'

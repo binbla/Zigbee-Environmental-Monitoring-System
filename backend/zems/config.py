@@ -17,7 +17,7 @@ class WebOptions(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     web_title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64,
-                                               pattern=r"^[^\x00-\x1f\x7f]+$")] = "ZEMS · 机房环境监测"
+                                               pattern=r"^[^\x00-\x1f\x7f]+$")] = "ZEMS · 环境监测"
     web_subtitle: Annotated[str, StringConstraints(strip_whitespace=True, max_length=96,
                                                   pattern=r"^[^\x00-\x1f\x7f]*$")] = "环境监测系统"
     brand_title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=64,
@@ -77,6 +77,21 @@ class Settings(BaseSettings, WebOptions):
         env_prefix="ZEMS_", env_file=(CONFIGS / "zems.env", CONFIGS / "secrets.env"),
         extra="forbid", hide_input_in_errors=True,
     )
+
+    ai_chat_url: str | None = None
+    ai_model: str | None = None
+    ai_api_key: SecretStr | None = None
+
+    @field_validator("ai_chat_url")
+    @classmethod
+    def validate_ai_url(cls, value):
+        if not value:
+            return None
+        parts = urlsplit(value)
+        if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None
+                or parts.password is not None or parts.query or parts.fragment or any(c.isspace() for c in value)):
+            raise ValueError("invalid AI chat URL")
+        return value
 
     database_url: SecretStr
     mqtt_username: str | None = None

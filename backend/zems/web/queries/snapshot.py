@@ -9,6 +9,12 @@ from ..layout import MAX_PROBES
 from .sources import primary_metrics
 
 
+def is_fresh_metric(metric, now, stale_seconds):
+    fresh_at = metric["observed_at"] if metric["quality"] == "reported" else metric["received_at"]
+    return (metric["value"] is not None and metric["quality"] != "retained_snapshot"
+            and fresh_at is not None and (now - fresh_at).total_seconds() <= stale_seconds)
+
+
 def snapshot(connection, settings: Settings):
     now = datetime.now(timezone.utc)
     catalog = {row["key"]: dict(row) for row in connection.execute(
@@ -90,8 +96,7 @@ def snapshot(connection, settings: Settings):
                     for metric in sensor["metrics"]:
                         if not metric["primary"]:
                             continue
-                        received = metric["received_at"]
-                        if received and (now - received).total_seconds() <= settings.metric_stale_seconds and metric["quality"] != "retained_snapshot":
+                        if is_fresh_metric(metric, now, settings.metric_stale_seconds):
                             samples[metric["measurement_type"]].append(metric["value"])
 
     options = connection.execute(sa.select(m.source_state.c.value).where(

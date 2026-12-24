@@ -1,6 +1,6 @@
-# ZEMS · 机房环境监测
+# ZEMS · 环境监测
 
-ZEMS 将 Zigbee2MQTT 的多端点环境指标数据存入 PostgreSQL，在同一个 Web 入口提供实时总览、设备层级、历史统计和可编辑机房模型。一个监测点在图上绑定一个位置，温度和湿度分别统计。采集器可以在 Web 停机期间继续写入。
+ZEMS 将 Zigbee2MQTT 的多端点环境指标数据存入 PostgreSQL，在同一个 Web 入口提供实时总览、设备层级、历史统计和可编辑空间模型。一个监测点在图上绑定一个位置，温度和湿度分别统计。采集器可以在 Web 停机期间继续写入。
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Release](https://img.shields.io/github/v/release/binbla/Zigbee-Environmental-Monitoring-System)](https://github.com/binbla/Zigbee-Environmental-Monitoring-System/releases)
 
@@ -209,7 +209,7 @@ uv run --locked zems web
 | 想完成的事                                 | 阅读位置                            |
 | ------------------------------------------ | ----------------------------------- |
 | 填写连接参数、TLS、反代与 Cookie           | [配置手册](configs/README.md)       |
-| 修改机柜、绑定门口与空调探头、理解热力图   | [机房布局指南](docs/room-layout.md) |
+| 修改机柜、绑定门口与空调探头、理解热力图   | [空间布局指南](docs/room-layout.md) |
 | 理解表、索引、时间语义和清理范围           | [数据库设计](docs/database.md)      |
 | 修改采集、API 或页面，运行测试，编译发布包 | [开发指南](docs/development.md)     |
 | 部署、健康检查、备份、升级、恢复和卸载     | [运维手册](docs/deployment.md)      |

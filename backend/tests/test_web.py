@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from zems import models as m
-from zems.config import Settings
+from zems.config import Settings, WebOptions
 from zems.web.app import create_app
 from zems.web.auth import hasher
 from zems.web.queries import history
@@ -86,12 +86,18 @@ def test_missing_rate_uses_distinct_verified_report_slots(database):
     source.send("bridge/info", {"config": {"advanced": {"cache_state": False}}})
     source.send("bridge/devices", inventory())
     for second in (1, 2, 4):
-        source.send(ALIAS, {"temperature_ep1": 24.5}, second=second)
+        source.send(ALIAS, {"temperature_ep1": 24.5, "last_seen": (source.now + timedelta(seconds=second)).isoformat()}, second=second)
     with database.connect() as connection:
         result = history(connection, source.now, source.now + timedelta(seconds=12), 3, statistics=True)
     temperature = next(row for row in result["series"] if row["measurement_type"] == "temperature")
     assert temperature["stats"]["count"] == 3
     assert temperature["stats"]["missing_rate"] == 0.5
+    source.send(ALIAS, {"temperature_ep1": 24.5}, second=7)
+    with database.connect() as connection:
+        result = history(connection, source.now, source.now + timedelta(seconds=12), 3, statistics=True)
+    temperature = next(row for row in result["series"] if row["measurement_type"] == "temperature")
+    assert temperature["stats"]["count"] == 4
+    assert temperature["stats"]["missing_rate"] is None
 
 
 def test_room_layout_binds_monitoring_points_and_validates_geometry(console):
@@ -201,9 +207,9 @@ def test_preferences_access_and_validation(console):
     assert console.put(url, json={}, headers=ORIGIN).status_code == 403
     assert login(console, "admin").is_success
     original = console.get(url).json()
-    secrets = {"database_url", "mqtt_username", "mqtt_password"}
-    assert set(original["values"]) == set(Settings.model_fields) - secrets
+    assert set(original["values"]) == set(WebOptions.model_fields)
     assert set(original["defaults"]) == set(original["values"])
+    secrets = {"database_url", "mqtt_username", "mqtt_password"}
     assert set(original["configured"]) == secrets
     assert all(type(value) is bool for value in original["configured"].values())
     payload = {"revision": original["revision"], "values": original["values"]}
@@ -222,7 +228,7 @@ def test_preferences_live_persist_conflict_and_reset(console):
     url = "/api/v1/settings"
     original = console.get(url).json()
     payload = {"revision": original["revision"], "values": {
-        **original["values"], "web_title": "  一楼机房  ", "metric_stale_seconds": 137,
+        **original["values"], "web_title": "  一楼监测空间  ", "metric_stale_seconds": 137,
     }}
     with console.websocket_connect("/api/v1/live", headers=ORIGIN) as socket:
         socket.receive_json()
@@ -230,15 +236,15 @@ def test_preferences_live_persist_conflict_and_reset(console):
         assert response.status_code == 200
         for _ in range(3):
             pushed = socket.receive_json()["data"]
-            if pushed["web_title"] == "一楼机房":
+            if pushed["web_title"] == "一楼监测空间":
                 break
-        assert pushed["web_title"] == "一楼机房"
+        assert pushed["web_title"] == "一楼监测空间"
         assert pushed["metric_stale_seconds"] == 137
-    assert console.get("/api/v1/site").json()["web_title"] == "一楼机房"
+    assert console.get("/api/v1/site").json()["web_title"] == "一楼监测空间"
     assert console.get("/api/v1/snapshot").json()["metric_stale_seconds"] == 137
     assert console.put(url, json=payload, headers=ORIGIN).status_code == 409
     path = console.app.state.preferences.path
-    assert Preferences(console.app.state.settings, path).current.web_title == "一楼机房"
+    assert Preferences(console.app.state.settings, path).current.web_title == "一楼监测空间"
     assert "database_url" not in path.read_text()
     payload = {"revision": response.json()["revision"], "values": original["defaults"]}
     assert console.put(url, json=payload, headers=ORIGIN).json() == original

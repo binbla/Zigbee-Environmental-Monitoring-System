@@ -118,7 +118,7 @@ export default function RoomEditor({record, readings, close, saved, probeLimit}:
   return <dialog ref={dialog} className="edit-dialog room-editor"
     onCancel={event => {event.preventDefault(); if (!saving) close()}}>
     <form onSubmit={save}>
-      <div className="dialog-heading"><div><h2>编辑机房布局</h2><p>坐标原点为门侧左下角，Z 为离地高度</p></div>
+      <div className="dialog-heading"><div><h2>编辑空间布局</h2><p>坐标原点为门侧左下角，Z 为离地高度</p></div>
         <button type="button" className="icon-btn" aria-label="关闭布局编辑" disabled={saving} onClick={close}><X size={18}/></button>
       </div>
       <div className="segmented room-editor-tabs">{tabs.map(item => <button key={item.key}

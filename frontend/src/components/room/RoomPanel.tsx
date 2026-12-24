@@ -39,11 +39,17 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
       setRecord(current => current && current.revision > value.revision ? current : value)
       setError('')
     }).catch(reason => {
-      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '机房布局暂时无法读取')
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '空间布局暂时无法读取')
     })
     return () => controller.abort()
   }, [snapshot.room_revision, reload, isAdmin])
 
+  const [clock, setClock] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setClock(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const now = new Date(Math.max(clock, Date.parse(snapshot.generated_at))).toISOString()
   const values = useMemo(() => pointReadings(snapshot), [snapshot])
   const layout = record?.layout
   const height = layout ? Math.min(slice ?? layout.probes[0]?.z ?? 1.5, layout.room.height) : 0
@@ -56,7 +62,7 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
   const points: Sample[] = []
   if (layout && definition && mode === 'heat') for (const probe of layout.probes) {
     const reading = values.get(probe.channel_id ?? -1)
-    if (!freshReadings(reading, snapshot.generated_at).has(definition.key)) continue
+    if (!freshReadings(reading, now).has(definition.key)) continue
     const metric = reading?.metrics.find(item => item.measurement_type === definition.key)
     if (metric?.value != null) points.push({x: probe.x, y: probe.y, z: probe.z, value: metric.value})
   }
@@ -74,18 +80,18 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
   }, [values, mode, definition])
   const markers: Marker[] = display.probes && layout ? layout.probes.map(probe => {
     const reading = displayValues.get(probe.channel_id ?? -1)
-    const fresh = freshReadings(reading, snapshot.generated_at)
+    const fresh = freshReadings(reading, now)
     return {
       id: probe.id, x: probe.x, y: probe.y, z: probe.z,
       color: fresh.size ? '#bafa90' : '#8195a1',
-      label: <ProbeLabel probe={probe} reading={reading} display={display} now={snapshot.generated_at}/>,
+      label: <ProbeLabel probe={probe} reading={reading} display={display} now={now}/>,
     }
   }) : []
 
-  return <section className="panel room-panel" aria-label="机房空间视图">
+  return <section className="panel room-panel" aria-label="监测空间视图">
     <div className="panel-heading room-heading">
       <div className="panel-title"><span className="heading-icon"><Box size={18}/></span><div>
-        <h2>{layout?.room.name || '机房'}空间视图</h2><p>{layout ? layout.room.width + ' × ' + layout.room.depth + ' × ' + layout.room.height + ' m · 布局模型' : '45° 机房模型'}</p>
+        <h2>{layout?.room.name || '监测空间'} · 空间视图</h2><p>{layout ? layout.room.width + ' × ' + layout.room.depth + ' × ' + layout.room.height + ' m · 布局模型' : '45° 空间模型'}</p>
       </div></div>
       <div className="room-heading-actions">
         <div className="segmented room-modes" aria-label="空间显示模式">
@@ -111,7 +117,7 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
         <div className="room-probe-list">
           {layout.probes.map(probe => {
             const reading = values.get(probe.channel_id ?? -1)
-            const fresh = freshReadings(reading, snapshot.generated_at)
+            const fresh = freshReadings(reading, now)
             const last = reading?.metrics.map(metric => metric.received_at).filter(Boolean).sort().at(-1)
             const live = fresh.size > 0
             const detail = <>
@@ -165,7 +171,7 @@ export default function RoomPanel({snapshot, isAdmin}: {snapshot: Snapshot; isAd
       </aside>
     </div> : <div className="room-loading">
       {error ? <><span>{error}</span><button className="secondary" onClick={() => setReload(value => value + 1)}>重试</button></>
-        : <><span className="loading-dot"/> 正在读取机房布局</>}
+        : <><span className="loading-dot"/> 正在读取空间布局</>}
     </div>}
     {error && layout && <p className="room-hint room-fetch-error" role="status">{error}</p>}
     {editing && <Suspense fallback={null}><RoomEditor probeLimit={snapshot.room_probe_limit} record={editing} readings={values} close={() => setEditing(null)}

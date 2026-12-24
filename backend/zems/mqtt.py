@@ -56,8 +56,15 @@ class Collector:
                 revision = path.stat().st_mtime_ns
             except FileNotFoundError:
                 revision = 0
+            except OSError as error:
+                log.warning("Cannot read live configuration (%s); skipping maintenance", type(error).__name__)
+                return
             if revision != self.revision:
-                current = self.defaults.with_overrides(path)
+                try:
+                    current = self.defaults.with_overrides(path)
+                except (OSError, ValueError) as error:
+                    log.warning("Invalid live configuration (%s); keeping previous settings and skipping maintenance", type(error).__name__)
+                    return
                 self.ingestor.window = current.history_window
                 self.settings.retention_days = current.retention_days
                 self.revision = revision

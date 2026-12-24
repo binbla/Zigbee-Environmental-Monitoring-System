@@ -35,7 +35,7 @@
 .brand-preview .tab-preview { width: 100% }
 .settings h2 > span { margin-left: auto; color: var(--muted); font-size: 11px; font-weight: 500 }
 .deployment-grid, .secret-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); align-items: center; gap: 18px 26px; padding: 18px 0; border-top: 1px solid var(--rule) }
-.deployment-grid input:not([role=switch]), .deployment-grid select {
+.deployment-grid input:not([type=checkbox]), .deployment-grid select {
   display: block; margin-top: 7px; width: 100%; padding: 9px 11px;
   border: 1px solid var(--strong-rule); background: var(--bg); color: var(--text); border-radius: 7px;
 }
@@ -53,4 +53,24 @@
   .brand-preview { width: 100% }
   .settings-actions span:empty { display: none }
   .settings-bottom { padding: 8px }
+}
+
+.ai-settings { margin-bottom: 16px }
+.ai-settings .panel { padding-bottom: 16px }
+.ai-settings fieldset { gap: 0 }
+.ai-clear-key { display: flex; align-items: center; gap: 8px; cursor: pointer }
+.ai-clear-key input {
+  flex: 0 0 16px; width: 16px; height: 16px; margin: 0; padding: 0;
+  accent-color: var(--lime); cursor: inherit;
+}
+
+.ai-runtime { border-top: 1px solid var(--rule); padding-top: 16px }
+.ai-runtime h3 { margin: 0; font-size: 13px }
+.ai-runtime .ai-runtime-grid { border-top: 0; padding-block: 12px }
+
+.ai-prompt { border-top: 1px solid var(--rule); padding-top: 16px }
+.ai-prompt textarea {
+  display: block; width: 100%; min-height: 100px; resize: vertical; margin: 8px 0;
+  padding: 9px 11px; border: 1px solid var(--strong-rule); border-radius: 7px;
+  background: var(--bg); color: var(--text); font: inherit;
 }

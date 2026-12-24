@@ -46,9 +46,9 @@ Paho 建立 MQTT 5 持久会话，以 QoS 1 订阅 base_topic/#。单个采集�
 
 设备 Topic 可用 IEEE 或清单中的唯一别名。解析 UTF-8 JSON，拒绝超过 1 MiB、重复键、非有限值与过深结构。采集器每次连接 Broker 时从 metric_catalog 加载定义。temperature_epN 对应 msTemperatureMeasurement，范围 −40 到 125 °C。humidity_epN 对应 msRelativeHumidity，范围 0 到 100 % RH。co2_epN 对应 msCO2，按 ppm 接收。Cluster 信息取自 Bridge 清单，转换后的 JSON 字段表达测量含义。get、set 与不支持的管理消息被排除。Bridge 接收 devices、state、info、health、event 和允许的 response 摘要，过滤凭据与网络备份。详情见[数据库设计](database.md)。
 
-设备在线推断先看 Bridge，Bridge 未在线时返回 unknown。在线时默认优先使用（ZEMS_PREFER_AVAILABILITY）不早于最近通信的 availability，否则按 ZEMS_DEVICE_OFFLINE_SECONDS（默认 90 秒）的通信窗口判断。环境均值仅使用在线、活动、ZEMS_METRIC_STALE_SECONDS（默认 90 秒）内收到且非 retained 的有效读数。新设备没有可靠状态时保留未知。
+设备在线推断先看 Bridge，Bridge 未在线时返回 unknown。在线时默认优先使用（ZEMS_PREFER_AVAILABILITY）不早于最近通信的 availability，否则按 ZEMS_DEVICE_OFFLINE_SECONDS（默认 90 秒）的通信窗口判断。环境均值仅使用在线、活动、ZEMS_METRIC_STALE_SECONDS（默认 90 秒）内的非 retained 有效读数（明确上报按观测时间，未验证快照按接收时间）。新设备没有可靠状态时保留未知。
 
-最新值、设备层级、来源状态、会话与房间布局的语句级触发器在事务提交后发出 zems_changed。Web 进程通过独立 psycopg 连接 LISTEN，约 200 ms 合并通知，每连接只排队一份最新快照。空闲达到 ZEMS_WS_IDLE_REFRESH_SECONDS（默认 20 秒）时刷新并校验会话。浏览器 1–15 秒退避重连。历史仍走 HTTP，通知丢失可用完整快照恢复。前端按需加载 ECharts、机房模型与编辑器。
+最新值、设备层级、来源状态、会话与房间布局的语句级触发器在事务提交后发出 zems_changed。Web 进程通过独立 psycopg 连接 LISTEN，约 200 ms 合并通知，每连接只排队一份最新快照。空闲达到 ZEMS_WS_IDLE_REFRESH_SECONDS（默认 20 秒）时刷新并校验会话。浏览器 1–15 秒退避重连。历史仍走 HTTP，通知丢失可用完整快照恢复。前端按需加载 ECharts、空间模型与编辑器。
 
 ## HTTP 与 WebSocket
 
@@ -137,3 +137,34 @@ frontend/src/components/room/heatmap/field.ts 定义 SpatialModel 和模型注�
 工作流在 Ubuntu x86_64 上调用 build-release.sh，验证 SHA256，在临时 PostgreSQL 集群运行 test-release.sh。通过后单独的发布任务调用 [gh release create](https://cli.github.com/manual/gh_release_create)，生成发布说明、上传压缩包与校验文件并设为 Latest。可在已安装的服务器执行 `zems update --check` 核对。只想本地打包时继续使用 `./scripts/build-release.sh`。
 
 临时网络或运行器故障可在 Actions 中重跑失败任务。若上传中断，先检查 Releases 是否遗留同名草稿，核对附件后再决定是否清理草稿并重跑。若需修改源码，请提交新版本，保留已发布标签。
+
+## AI 助手
+
+部署者在 `configs/secrets.env` 配置 `ZEMS_AI_CHAT_URL` 和 `ZEMS_AI_MODEL`，需要认证时设置 `ZEMS_AI_API_KEY`，重启 Web 服务生效。URL 支持服务根地址、以 `/v1` 结尾的基础地址和完整的 OpenAI 兼容 Chat Completions 路径，模型需支持 function calling。环境监测摘要和用户问题会发送给配置的服务。对话上下文留在当前浏览器会话的页面内存中。
+
+工具在 `backend/zems/web/ai/tools.py` 中注册，声明参数和处理函数。内置工具查询实时摘要、节点状态和过去 1–24 小时的历史统计。新增工具沿用现有查询和权限边界。
+
+AI 管理设置通过 `GET/PUT /api/v1/ai/settings` 提供，需管理员登录，PUT 还需同源请求。设置写入独立的 `configs/ai.local.json`（权限 0600，不纳入 Git），首次使用环境变量作为默认值；URL 与模型同时为空可禁用 AI。PUT 省略 `api_key` 保留现有值，传 `null` 清除，非空字符串替换；接口仅返回密钥是否已配置。修改立即影响状态与新对话。
+
+在系统设置的「AI 助手配置」中可设置运行参数。API 的 `runtime` 对象包含 `reasoning_effort`、`temperature`、`max_completion_tokens` 和 `timeout_seconds`。前三项仅在设置了值时随每轮 Chat Completions 请求发送，模型需支持所选参数。超时用于每轮上游 HTTP 请求的连接和读取，留空为 15 秒。将字段设为 `null` 恢复默认，旧客户端的 PUT 省略整个 `runtime` 时保留已保存的运行参数。
+
+管理员可在「AI 助手配置」设置最多 8000 字符的系统提示词。API 字段是 `system_prompt`，清空即停用，旧客户端的 PUT 省略该字段时保留原值。保存后，后端将非空提示词作为首条 `system` 消息发送到所配置的模型端点，每次请求读取同一份配置快照。
+
+### 布局点位分析工具
+
+`list_monitoring_points` 分页返回已绑定点位、布局版本和可用指标。先按名称找到稳定的点位 ID，再用 `get_point_readings` 查询当前值或按高低排名；排名先覆盖全部所选点位，再应用返回条数限制。读数使用与快照相同的在线、主来源和时效标准。
+
+`analyze_point_history` 以当前布局绑定和活跃主指标查询单个指标。默认返回最近 24 小时的摘要，可用 `peak` 对峰值排名或用 `trend` 查看至多三个明确点位的分桶趋势，每个点至多 24 桶。实际窗口裁剪到数据保留期，历史统计保留质量和样本时间信息。设置 `probe_revision` 可检测查询前的布局编辑。当前布局不能用于还原过去的物理位置。
+
+新工具使用只读一致性事务，SQL 语句设置 4 秒超时。模型最多收到单工具 16 KiB、每条消息所有工具合计 32 KiB 的 UTF-8 结果。超限返回结构化错误，模型可缩小范围后重查。查询先由 PostgreSQL 聚合，不把原始历史明细传给模型。趋势结果使用 `bucket_columns` 对应紧凑数据行。工具调用达到轮次上限时，最后一轮关闭工具调用，由模型基于已获取的数据总结并注明未完成的检查。
+
+### 本机登录截图
+
+安装 Python `httpx`、系统 Chromium 和匹配的 `chromedriver`，启动本机控制台及后端。脚本读取 `~/.config/zems-dev/web-admin-password`（应为 0600），使用正常登录与登出接口，不修改认证配置：
+
+```bash
+.venv/bin/python scripts/dev-screenshot.py --output /tmp/zems-desktop.png --path /settings --wait-for '#ai-settings-heading'
+.venv/bin/python scripts/dev-screenshot.py --port 8765 --device mobile --output /tmp/zems-mobile.png
+```
+
+仅支持 `127.0.0.1:5173` 或 `127.0.0.1:8765`；可用 `--username`、`--password-file`、`--timeout` 调整账号、凭据文件和等待时间。截图可能包含敏感页面数据，请妥善保管。

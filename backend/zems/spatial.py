@@ -45,5 +45,5 @@ class Space(DocumentModel):
             if (item.x - w / 2 < -1e-8 or item.x + w / 2 > self.room.width + 1e-8
                 or item.y - d / 2 < -1e-8 or item.y + d / 2 > self.room.depth + 1e-8
                 or item.z + item.height > self.room.height + 1e-8):
-                raise ValueError(f"{item.name} 超出了机房边界")
+                raise ValueError(f"{item.name} 超出了空间边界")
         return self

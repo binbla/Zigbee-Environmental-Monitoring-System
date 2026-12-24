@@ -1,0 +1,23 @@
+.ai-panel { position: sticky; top: 16px; height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; margin: 16px 16px 16px 0; z-index: 2 }
+.ai-heading { display: flex; align-items: center; gap: 10px; padding: 14px; border-bottom: 1px solid var(--rule) }
+.ai-heading > div { flex: 1; min-width: 0 }
+.ai-heading h2 { font-size: 15px }.ai-heading p { color: var(--dim); font-size: 11px; overflow-wrap: anywhere }
+.ai-messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 12px }
+.ai-placeholder { color: var(--muted); font-size: 12px }.ai-message { max-width: 100%; padding: 10px; background: var(--surface-2); border-radius: 9px; overflow-wrap: anywhere }.ai-message.user { background: var(--lime-soft) }.ai-message > strong { font-size: 11px; color: var(--lime) }.ai-message.user > p, .ai-plain-reply { white-space: pre-wrap; margin-top: 5px }
+.ai-form { border-top: 1px solid var(--rule); padding: 12px; display: grid; gap: 8px }.ai-form label, .ai-form small { color: var(--muted); font-size: 11px }.ai-form textarea { width: 100%; min-height: 72px; max-height: 150px; resize: vertical; color: var(--text); background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 9px }.ai-form > div { display: flex; align-items: center; justify-content: space-between }.ai-backdrop, .ai-panel .ai-close, .topbar .ai-toggle { display: none }
+@media (max-width: 1100px) { .topbar .ai-toggle { display: inline-flex }.ai-panel { position: fixed; top: 12px; right: 12px; bottom: 12px; height: auto; width: min(390px, calc(100vw - 24px)); margin: 0; z-index: 21; visibility: hidden; pointer-events: none }.ai-panel.ai-open { visibility: visible; pointer-events: auto }.ai-panel .ai-close { display: inline-flex }.ai-backdrop { display: block; position: fixed; inset: 0; background: #0009; border: 0; z-index: 20 } }
+
+.ai-markdown { font-size: 13px; line-height: 1.65; min-width: 0; margin-top: 5px }
+.ai-markdown > * + * { margin-top: 8px }
+.ai-markdown :is(h1, h2, h3, h4, h5, h6) { font-size: 14px; line-height: 1.4 }
+.ai-markdown :is(ul, ol) { margin-bottom: 0; padding-inline-start: 1.45em }
+.ai-markdown li + li { margin-top: 3px }
+.ai-markdown blockquote { margin-inline: 0; padding-left: 9px; border-left: 2px solid var(--strong-rule); color: var(--muted) }
+.ai-markdown a { color: var(--lime); text-decoration: underline }
+.ai-markdown pre, .ai-markdown-table { overflow-x: auto; max-width: 100% }
+.ai-markdown pre { padding: 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg) }
+.ai-markdown code { font-family: var(--mono); font-size: .92em }
+.ai-markdown :not(pre) > code { background: var(--bg); padding: 2px 4px; border-radius: 4px }
+.ai-markdown table { width: 100%; border-collapse: collapse }
+.ai-markdown :is(th, td) { padding: 4px 7px; border: 1px solid var(--rule); text-align: start }
+.ai-markdown th { background: var(--surface-3) }

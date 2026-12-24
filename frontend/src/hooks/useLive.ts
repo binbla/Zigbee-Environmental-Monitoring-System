@@ -21,6 +21,7 @@ export function useLive(signedIn: boolean, onExpired: () => void) {
     let socket: WebSocket | undefined
     let retry: ReturnType<typeof setTimeout> | undefined
     let delay = 1000
+    let lastPacketAt = 0
     const apply = (value: Snapshot) => setSnapshot(previous =>
       !previous || Date.parse(value.generated_at) >= Date.parse(previous.generated_at) ? normalizeSnapshot(value) : previous)
     const connect = () => {
@@ -32,6 +33,7 @@ export function useLive(signedIn: boolean, onExpired: () => void) {
         if (controller.signal.aborted) return
         const packet = JSON.parse(event.data) as {type: string; data: Snapshot; realtime: boolean}
         if (packet.type !== 'snapshot') return
+        lastPacketAt = Date.now()
         apply(packet.data)
         setStatus(packet.realtime ? 'live' : 'degraded')
         setError('')
@@ -43,21 +45,37 @@ export function useLive(signedIn: boolean, onExpired: () => void) {
       socket.onclose = () => {
         if (controller.signal.aborted) return
         setStatus('degraded')
-        api('/auth/me', { signal: controller.signal }).catch(reason => {
-          if (reason instanceof ApiError && reason.status === 401) expire.current()
-        })
+        refreshSnapshot()
         retry = setTimeout(connect, delay)
         delay = Math.min(delay * 2, 15000)
       }
     }
-    api<Snapshot>('/snapshot', { signal: controller.signal }).then(apply).catch(reason => {
-      if (controller.signal.aborted) return
-      if (reason instanceof ApiError && reason.status === 401) expire.current()
-      else setError('暂时无法读取采集数据')
-    })
+    let refreshing = false
+    const refreshSnapshot = async () => {
+      if (refreshing || controller.signal.aborted) return
+      refreshing = true
+      try {
+        const value = await api<Snapshot>('/snapshot', {signal: controller.signal})
+        if (!controller.signal.aborted) {
+          apply(value)
+          setError('')
+        }
+      } catch (reason) {
+        if (controller.signal.aborted) return
+        if (reason instanceof ApiError && reason.status === 401) expire.current()
+        else setError('暂时无法读取采集数据')
+      } finally {
+        refreshing = false
+      }
+    }
+    const fallback = setInterval(() => {
+      if (socket?.readyState !== WebSocket.OPEN || !lastPacketAt) refreshSnapshot()
+    }, 15_000)
+    refreshSnapshot()
     connect()
     return () => {
       controller.abort()
+      clearInterval(fallback)
       clearTimeout(retry)
       socket?.close()
     }

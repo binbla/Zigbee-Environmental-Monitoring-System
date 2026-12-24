@@ -161,3 +161,27 @@ def test_live_retention_reload_preserves_broker_session(database, tmp_path, monk
     collector.cleanup(now)
     assert collector.settings.retention_days == 7
     assert collector.ingestor.window == timedelta(days=7)
+
+
+def test_invalid_live_config_keeps_previous_settings_and_skips_maintenance(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from unittest.mock import Mock
+
+    monkeypatch.setattr("zems.mqtt.CONFIGS", tmp_path)
+    defaults = Settings(database_url="postgresql+psycopg:///zems_test", retention_days=7)
+    engine = Mock()
+    collector = Collector(defaults.model_copy(), engine, defaults)
+    path = tmp_path / "web.json"
+    path.write_text('{"retention_days": 21}')
+    now = datetime.now(timezone.utc)
+    collector.last_maintenance = now.date()
+    collector.cleanup(now)
+    revision = collector.revision
+    path.write_text('{invalid')
+    os.utime(path, ns=(revision + 1000000000, revision + 1000000000))
+    collector.last_maintenance = None
+    collector.cleanup(now)
+    assert collector.settings.retention_days == 21
+    assert collector.ingestor.window == timedelta(days=21)
+    assert collector.revision == revision
+    engine.begin.assert_not_called()

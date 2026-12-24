@@ -30,7 +30,7 @@ class Layout(Space):
             raise ValueError("一个监测点只能绑定一个布点")
         for probe in self.probes:
             if probe.x > self.room.width or probe.y > self.room.depth or probe.z > self.room.height:
-                raise ValueError(f"{probe.name} 超出了机房边界")
+                raise ValueError(f"{probe.name} 超出了空间边界")
         return self
 
 

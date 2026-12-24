@@ -37,10 +37,11 @@ export function pointReadings(snapshot: Snapshot) {
 }
 
 export function freshReadings(reading: Reading | undefined, now: string) {
-  const fresh = (metric: Attribute | undefined) => !!(
-    reading && reading.status === 'online' && metric?.received_at
-    && metric.value !== null && metric.quality !== 'retained_snapshot'
-    && Date.parse(now) - Date.parse(metric.received_at) <= reading.staleMs
-  )
+  const fresh = (metric: Attribute) => {
+    const stamp = metric.quality === 'reported' ? metric.observed_at : metric.received_at
+    return !!(reading && reading.status === 'online' && stamp
+      && metric.value !== null && metric.quality !== 'retained_snapshot'
+      && Date.parse(now) - Date.parse(stamp) <= reading.staleMs)
+  }
   return new Set(reading?.metrics.filter(fresh).map(metric => metric.measurement_type))
 }

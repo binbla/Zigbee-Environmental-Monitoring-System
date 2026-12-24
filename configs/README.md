@@ -34,7 +34,7 @@ ZEMS_DATABASE_URL='postgresql+psycopg://zems:REPLACE_ME@db.example.org:5432/zems
 | ZEMS_MQTT_TLS | false | true 启用服务端证书校验，需配合 TLS 端口。 |
 | ZEMS_MQTT_CA_FILE | 未设置 | 默认使用系统 CA。可用绝对路径或相对 configs 的 PEM 文件。安装脚本复制 configs 顶层 *.pem，请只放需要的 CA。 |
 | ZEMS_TELEMETRY_MODE | snapshot | 缓存发布用 snapshot。reported 还需当前 MQTT 连接的 Bridge 信息证明 cache_state=false。 |
-| ZEMS_WEB_TITLE | ZEMS · 机房环境监测 | 浏览器标签页与登录页公开显示的标题，1–64 个字符。 |
+| ZEMS_WEB_TITLE | ZEMS · 环境监测 | 浏览器标签页与登录页公开显示的标题，1–64 个字符。 |
 | ZEMS_WEB_SUBTITLE | 环境监测系统 | 登录页和 Logo 下方的副标题，最多 96 个字符，留空隐藏。 |
 | ZEMS_BRAND_TITLE | 空 | 登录页和控制台 Logo 旁标题及页脚名称，最多 64 个字符，留空跟随网站标题。 |
 | ZEMS_WEB_HOST | 127.0.0.1 | HTTP 绑定地址。0.0.0.0 会监听所有 IPv4 接口，浏览器要用真实主机名。 |
@@ -65,7 +65,7 @@ Web 进程需要对 configs 目录有写权限。保存时以 0600 权限原子�
 
 ```json
 {
-  "web_title": "北区机房",
+  "web_title": "北区监测空间",
   "device_offline_seconds": 180
 }
 ```

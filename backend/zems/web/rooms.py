@@ -40,30 +40,34 @@ def convert_layout(connection, layout, *, existing=False):
         raise HTTPException(422, "请检查旧布局的坐标和物件 ID") from error
 
 
-@router.get("/room")
-def read_room(request: Request, include_source: bool = False, user=Depends(require_user)):
+def load_room(connection, *, include_source=False):
     table = m.room_layouts.c
     columns = [table.revision, table.layout]
-    editable = include_source and user["role"] == "admin"
-    if editable:
+    if include_source:
         columns.append(table.source)
+    found = connection.execute(sa.select(*columns).where(
+        table.slug == KEY,
+    )).mappings().one_or_none()
+    if not found:
+        return {"revision": 0, "layout": DEFAULT.model_dump(), **({"source": TEMPLATE} if include_source else {})}
+    data = found["layout"]
+    if data["version"] == 1:
+        data = convert_layout(connection, LegacyLayout.model_validate(data), existing=True).model_dump()
+    return {**found, "layout": data}
+
+
+@router.get("/room")
+def read_room(request: Request, include_source: bool = False, user=Depends(require_user)):
+    editable = include_source and user["role"] == "admin"
     with request.app.state.engine.connect() as connection:
-        found = connection.execute(sa.select(*columns).where(
-            m.room_layouts.c.slug == KEY,
-        )).mappings().one_or_none()
-        if not found:
-            return {"revision": 0, "layout": DEFAULT.model_dump(), **({"source": TEMPLATE} if editable else {})}
-        data = found["layout"]
-        if data["version"] == 1:
-            data = convert_layout(connection, LegacyLayout.model_validate(data), existing=True)
-        return {**found, "layout": data}
+        return load_room(connection, include_source=editable)
 
 
 @router.put("/room")
 def save_room(request: Request, body: SaveLayout, user=Depends(require_user)):
     require_origin(request)
     if user["role"] != "admin":
-        raise HTTPException(403, "只有管理员可以保存机房布局")
+        raise HTTPException(403, "只有管理员可以保存空间布局")
     if body.source is not None:
         try:
             if "\x00" in body.source or parse_layout(body.source) != body.layout:

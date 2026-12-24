@@ -8,12 +8,14 @@ from fastapi.staticfiles import StaticFiles
 from ..config import CONFIGS, ROOT, Settings
 from ..db import make_engine
 from . import auth, live, preferences, rooms, routes
+from .ai import router as ai_router
+from .ai.settings import AISettings
 
 
 DIST = ROOT / "frontend" / "dist"
 
 
-def create_app(settings=None, engine=None, dist=DIST, preferences_path=CONFIGS / "web.json"):
+def create_app(settings=None, engine=None, dist=DIST, preferences_path=CONFIGS / "web.json", ai_settings_path=CONFIGS / "ai.local.json"):
     settings = settings or Settings()
     engine = engine or make_engine(settings)
 
@@ -32,8 +34,10 @@ def create_app(settings=None, engine=None, dist=DIST, preferences_path=CONFIGS /
     app.state.engine = engine
     app.state.preferences = preferences.Preferences(settings, preferences_path)
     app.state.settings = app.state.preferences.started
+    app.state.ai_settings = AISettings(app.state.settings, ai_settings_path)
     app.state.live = live.Live(engine, app.state.preferences)
     app.state.signin_limit = auth.SignInLimit()
+    app.include_router(ai_router)
     app.include_router(auth.router)
     app.include_router(preferences.router)
     app.include_router(routes.router)

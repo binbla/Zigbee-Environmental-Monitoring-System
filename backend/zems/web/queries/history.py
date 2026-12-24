@@ -53,8 +53,10 @@ def history(connection, start, end, seconds, *, device_id=None, channel_id=None,
         aggregate = sa.select(
             metric, sa.func.count(), sa.func.min(value), sa.func.max(value), sa.func.avg(value),
             sa.func.percentile_cont(0.5).within_group(value), sa.func.stddev_pop(value),
-            sa.func.count().filter(m.measurements.c.quality == "snapshot_unverified"),
-            sa.func.count(sa.distinct(occupied)).filter(m.measurements.c.quality == "reported", stamp >= active_from),
+            sa.func.count().filter(sa.or_(m.measurements.c.quality == "snapshot_unverified",
+                sa.and_(m.measurements.c.quality == "reported", m.measurements.c.time_source != "bridge_seen"))),
+            sa.func.count(sa.distinct(occupied)).filter(m.measurements.c.quality == "reported", m.measurements.c.time_source == "bridge_seen",
+                stamp >= active_from, stamp < sa.func.coalesce(m.sensors.c.retired_at, end)),
         ).join(m.metrics, metric == m.metrics.c.id).join(m.sensors, m.metrics.c.sensor_id == m.sensors.c.id
         ).where(*where).group_by(metric)
         for metric_id, count, low, high, mean, median, deviation, snapshots, covered in connection.execute(aggregate):

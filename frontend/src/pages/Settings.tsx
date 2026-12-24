@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Check, Globe, Radio, RotateCcw, Save, Timer } from 'lucide-react'
 import { api, ApiError, type Branding } from '../api/client'
+import AiSettings from './AiSettings'
 import DeploymentSettings, {type Deployment, type Secrets} from './DeploymentSettings'
 import { Empty, Heading, Logo } from '../components/Common'
 import './settings.css'
@@ -15,11 +16,11 @@ interface RecordData { values: Options; defaults: Options; revision: string; con
 
 const intervals = [
   ['device_offline_seconds', '节点离线超时', '按通信时间判断时，超过此时长未收到有效数据的节点显示为离线。'],
-  ['metric_stale_seconds', '读数有效期', '超过此时长的读数不再参与总览均值和机房热力图。'],
+  ['metric_stale_seconds', '读数有效期', '超过此时长的读数不再参与总览均值和空间热力图。'],
   ['ws_idle_refresh_seconds', '空闲刷新间隔', '没有新消息时重新计算节点状态并推送快照。反向代理的超时应更长。'],
 ] as const
 
-export default function Settings({refresh}: {refresh: () => void}) {
+export default function Settings({refresh, onAiSaved}: {refresh: () => void; onAiSaved: () => void}) {
   const [record, setRecord] = useState<RecordData>()
   const [draft, setDraft] = useState<Options>()
   const [saving, setSaving] = useState(false)
@@ -64,6 +65,7 @@ export default function Settings({refresh}: {refresh: () => void}) {
 
   return <>
     <Heading label="管理控制台" title="系统设置" caption="网站与监控设置立即生效，连接参数在对应服务重启后应用。"/>
+    <AiSettings onSaved={onAiSaved}/>
     <form className="settings" onSubmit={submit}>
       <fieldset disabled={saving}>
         <section className="panel">

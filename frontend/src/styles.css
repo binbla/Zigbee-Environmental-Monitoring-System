@@ -482,3 +482,14 @@ h1, h2, p { margin: 0 }
 .footer span:last-child { flex: none }
 .art-caption span { overflow-wrap: anywhere }
 .login-art, .login-art .brand, .mobile-brand { min-width: 0 }
+
+@media (min-width: 1101px) {
+  .console { grid-template-columns: 186px minmax(0, 1fr) minmax(300px, 26vw) }
+  .workspace { container-type: inline-size }
+  @container (max-width: 820px) {
+    .overview-grid { grid-template-columns: 1fr }
+  }
+  @container (max-width: 690px) {
+    .kpis { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) }
+  }
+}
