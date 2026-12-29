@@ -30,7 +30,7 @@ class Change(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     chat_url: str = Field(max_length=2048)
     model: str = Field(max_length=256)
-    api_key: str | None = Field(default=None, min_length=1, max_length=4096)
+    api_key: str | None = Field(default=None, max_length=4096)
     runtime: Runtime = Field(default_factory=Runtime)
     system_prompt: str = Field(default="", max_length=8000)
 
@@ -54,16 +54,17 @@ class AISettings:
         except FileNotFoundError:
             return
         change = Change.model_validate(data)
-        self.current = self._apply(defaults, change)
+        self.current = self._apply(defaults, change, from_disk=True)
         self.runtime = change.runtime
         self.system_prompt = change.system_prompt if change.system_prompt.strip() else ""
 
     @staticmethod
-    def _apply(current, change):
+    def _apply(current, change, *, from_disk=False):
         data = current.model_dump()
         data.update(ai_chat_url=change.chat_url or None, ai_model=change.model or None)
-        if 'api_key' in change.model_fields_set:
-            data['ai_api_key'] = change.api_key
+        # A stored null can override an environment default from an older release.
+        if change.api_key or (from_disk and "api_key" in change.model_fields_set):
+            data["ai_api_key"] = change.api_key or None
         return Settings.model_validate(data)
 
     def snapshot(self):
@@ -83,8 +84,8 @@ class AISettings:
     def save(self, change):
         with self.lock:
             if (change.chat_url and change.chat_url != self.current.ai_chat_url
-                    and self.current.ai_api_key and "api_key" not in change.model_fields_set):
-                raise ValueError("更换端点时请替换或清除 API Key")
+                    and self.current.ai_api_key and not change.api_key):
+                raise ValueError("更换端点时请输入新端点的 API Key")
             current = self._apply(self.current, change)
             runtime = change.runtime if "runtime" in change.model_fields_set else self.runtime
             system_prompt = self.system_prompt

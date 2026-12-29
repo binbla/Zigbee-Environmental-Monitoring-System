@@ -3,6 +3,8 @@ import getpass
 import os
 import re
 import secrets
+import sys
+import warnings
 from collections import OrderedDict, deque
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
@@ -15,6 +17,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.dialects.postgresql import insert
 
 from ..config import Settings
 from ..db import make_engine
@@ -111,6 +114,11 @@ def login(request: Request, response: Response, body: Login):
     token = secrets.token_urlsafe(32)
     previous = token_digest(request.cookies.get(COOKIE))
     with engine.begin() as connection:
+        current = connection.execute(
+            sa.select(users).where(users.c.id == row.id).with_for_update()
+        ).one_or_none()
+        if current is None or not current.enabled or current.password_hash != row.password_hash:
+            raise HTTPException(401, "用户名或密码错误")
         connection.execute(web_sessions.delete().where(web_sessions.c.expires_at <= sa.func.now()))
         if previous is not None:
             connection.execute(web_sessions.delete().where(web_sessions.c.token_digest == previous))
@@ -122,7 +130,7 @@ def login(request: Request, response: Response, body: Login):
         COOKIE, token, max_age=int(SESSION_LIFETIME.total_seconds()), httponly=True,
         secure=request.app.state.settings.secure_cookie, samesite="strict",
     )
-    return {"username": row.username, "role": row.role}
+    return {"username": current.username, "role": current.role}
 
 
 @router.get("/me")
@@ -142,27 +150,97 @@ def logout(request: Request, response: Response):
     return {"ok": True}
 
 
+def read_password(path, parser):
+    if path:
+        return secrets.token_urlsafe(24)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            password = getpass.getpass("新密码: ")
+            if not 6 <= len(password) <= 256:
+                parser.error("密码长度必须为 6–256 个字符")
+            if password != getpass.getpass("确认新密码: "):
+                parser.error("两次输入不一致")
+    except (EOFError, getpass.GetPassWarning):
+        parser.error("无法安全读取密码，请从终端运行或使用 --generate-file")
+    return password
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Create a ZEMS web user")
-    parser.add_argument("username")
-    parser.add_argument("--role", choices=["admin", "viewer"], default="admin")
-    parser.add_argument("--generate-file", type=Path, help="write a generated password to a new mode-0600 file")
-    args = parser.parse_args()
+    parser = argparse.ArgumentParser(description="管理 ZEMS Web 账号")
+    commands = parser.add_subparsers(dest="action", required=True)
+    add = commands.add_parser("add", help="新增用户")
+    add.add_argument("--role", choices=["admin", "viewer"], default="admin")
+    passwd = commands.add_parser("passwd", help="修改密码并撤销现有会话")
+    delete = commands.add_parser("delete", help="删除用户并撤销现有会话")
+    for command in (add, passwd, delete):
+        command.add_argument("username")
+    for command in (add, passwd):
+        command.add_argument("--generate-file", type=Path,
+                             help="生成随机密码并保存到新的 0600 文件")
+
+    arguments = sys.argv[1:]
+    # Keep the original creation form used by releases and deployment scripts.
+    if arguments and arguments[0] not in ("add", "passwd", "delete", "-h", "--help"):
+        arguments = ["add", *arguments]
+    args = parser.parse_args(arguments)
     username = args.username.strip().lower()
     if not USERNAME.fullmatch(username):
-        parser.error("use 2–64 lowercase letters, digits, dots, underscores or hyphens")
-    path = args.generate_file
-    password = secrets.token_urlsafe(24) if path else getpass.getpass("Password: ")
-    if len(password) < 6 or len(password) > 256:
-        parser.error("password must be 6–256 characters")
-    if not path and password != getpass.getpass("Confirm password: "):
-        parser.error("passwords differ")
+        parser.error("用户名必须是 2–64 个小写字母、数字、点、下划线或连字符，并以字母或数字开头")
+
     engine = make_engine(Settings())
-    with engine.begin() as connection:
-        if connection.scalar(sa.select(users.c.id).where(users.c.username == username)) is not None:
-            parser.error("user already exists")
-        connection.execute(users.insert().values(username=username, password_hash=hasher.hash(password), role=args.role))
-        if path:
-            with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as output:
-                output.write(password + "\n")
-    print(f"Created {args.role} user {username}")
+    if args.action == "delete":
+        try:
+            confirmation = input(f"删除用户 {username} 并撤销其会话。请输入用户名确认: ")
+        except EOFError:
+            parser.error("未确认删除")
+        if confirmation.strip() != username:
+            parser.error("用户名不匹配，未删除")
+        with engine.begin() as connection:
+            deleted_id = connection.scalar(
+                users.delete().where(users.c.username == username).returning(users.c.id)
+            )
+            if deleted_id is None:
+                parser.error("用户不存在")
+        print(f"已删除用户 {username}")
+        return
+
+    path = args.generate_file
+    password = read_password(path, parser)
+    password_hash = hasher.hash(password)
+    created_file = False
+    try:
+        with engine.begin() as connection:
+            if args.action == "add":
+                statement = insert(users).values(
+                    username=username, password_hash=password_hash, role=args.role,
+                ).on_conflict_do_nothing(index_elements=[users.c.username]).returning(users.c.id)
+                if connection.scalar(statement) is None:
+                    parser.error("用户已存在")
+            else:
+                user_id = connection.scalar(
+                    users.update().where(users.c.username == username)
+                    .values(password_hash=password_hash).returning(users.c.id)
+                )
+                if user_id is None:
+                    parser.error("用户不存在")
+                connection.execute(web_sessions.delete().where(web_sessions.c.user_id == user_id))
+
+            if path:
+                descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                created_file = True
+                with os.fdopen(descriptor, "w") as output:
+                    output.write(password + "\n")
+    except OSError:
+        if created_file:
+            path.unlink(missing_ok=True)
+        parser.error("无法创建密码文件，请使用可写目录中的新文件")
+    except Exception:
+        if created_file:
+            path.unlink(missing_ok=True)
+        raise
+
+    if args.action == "add":
+        print(f"已创建 {args.role} 用户 {username}")
+    else:
+        print(f"已修改用户 {username} 的密码并撤销旧会话")

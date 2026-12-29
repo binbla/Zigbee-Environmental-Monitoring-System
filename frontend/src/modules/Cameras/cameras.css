@@ -1,0 +1,131 @@
+.camera-panel {
+  margin: 16px 0;
+  padding: 18px 22px;
+}
+.camera-panel .panel-heading {
+  padding: 0 0 16px;
+}
+.camera-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+.camera-card {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+.camera-title,
+.camera-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.camera-title span,
+.camera-card p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.camera-card video {
+  width: 100%;
+  background: #000;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+.camera-card ul {
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.camera-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.camera-settings {
+  margin-bottom: 16px;
+}
+.settings.camera-settings > .panel {
+  padding-block-end: 18px;
+}
+.camera-settings h3 {
+  margin: 20px 0 12px;
+  font-size: 14px;
+}
+.camera-list > div {
+  border-top: 1px solid var(--rule);
+  padding: 10px 0;
+  font-size: 13px;
+}
+.camera-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.camera-fields label {
+  display: grid;
+  gap: 6px;
+}
+.camera-fields select {
+  border: 1px solid var(--strong-rule);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 9px 11px;
+  min-width: 0;
+}
+.camera-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.camera-settings-heading,
+.camera-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.camera-settings-heading {
+  justify-content: space-between;
+}
+.camera-list > .camera-settings-card {
+  display: block;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 10px;
+}
+.camera-expand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.camera-expand span {
+  overflow-wrap: anywhere;
+}
+.camera-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.camera-settings-row a {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .camera-settings-row {
+    flex-wrap: wrap;
+  }
+  .camera-expand {
+    flex-basis: calc(100% - 60px);
+  }
+}

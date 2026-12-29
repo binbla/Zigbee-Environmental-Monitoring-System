@@ -18,6 +18,8 @@ SHT40 → ESP32-H2 → Coordinator → Zigbee2MQTT → Mosquitto
                                        zems-clean.timer → 按配置清理
 ```
 
+摄像头由管理员在系统设置中登记和绑定监测点，控制台支持按需直播和录像。参见 [RTSP 摄像头部署](docs/development.md#rtsp-摄像头)。
+
 ## 从传感器到浏览器
 
 下面以 **Arch Linux x86_64 单机部署**为例。第一次搭建建议先接一颗 SHT40，看到持续上报后再增加测点。已有 Zigbee 网络的用户可以从第 4 步检查 MQTT 消息，已经能收到带端点后缀的 JSON 时直接进入第 5 步。
@@ -162,11 +164,21 @@ cd zems-1.8.0-linux-x86_64
 install -m 600 configs/secrets.env.example configs/secrets.env
 # 编辑 configs/secrets.env 和 configs/zems.env，确认指向正确的数据库和 Broker
 ./install.sh
-~/.local/bin/zems user admin
+~/.local/bin/zems user add admin
 ~/.local/bin/zems check
 ```
 
 在浏览器打开检查输出的入口，默认 http://127.0.0.1:8765 。远程访问可从工作站运行 `ssh -L 8765:127.0.0.1:8765 用户@服务器`。首次建账号需要交互设置密码。已有账号在迁移后继续有效。没有默认密码。安装成功后请妥善移除解压目录里的机密副本。
+
+其他用户管理命令如下。源码运行时使用 `uv run --locked zems` 替代 `zems`。
+
+```bash
+zems user add operator --role viewer
+zems user passwd admin
+zems user delete operator
+```
+
+新增和改密时隐藏输入，也可用 `--generate-file` 将随机密码保存到一个新的私有文件。改密和删除会撤销该用户的现有登录会话。删除时需输入用户名确认。
 
 #### 发布版在线更新
 
@@ -188,7 +200,7 @@ install -m 600 configs/secrets.env.example configs/secrets.env
 # 此处先填写数据库连接及 MQTT 配置，再继续
 uv run --locked zems check
 uv run --locked zems migrate
-uv run --locked zems user admin
+uv run --locked zems user add admin
 npm --prefix frontend ci
 npm --prefix frontend run build
 uv run --locked zems web

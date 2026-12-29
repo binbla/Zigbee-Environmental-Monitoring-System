@@ -81,3 +81,5 @@ Web 进程需要对 configs 目录有写权限。保存时以 0600 权限原子�
 - systemd/ 中 target 的 Wants 定义启动集合，PartOf 传播停止与重启。ExecStart 通过 %h 定位用户启动器，Restart 和 RestartSec 让失败进程等待 5 秒重启，UMask 限制新文件权限，NoNewPrivileges 禁止提权。清理任务为 oneshot，OnCalendar 每分钟触发，AccuracySec 为 1 秒。改 unit 后运行 `systemctl --user daemon-reload`。
 - 源码专有的 frontend/vite.config.ts 配置 React 插件、开发时 /api 的 HTTP 与 WS 代理、图表与 Three.js 分块。修改 Web 端口后同步修改代理。frontend/tsconfig.json 指定 ES2022、DOM、ESNext、Bundler 模块解析、React JSX、严格检查、Node 类型和输入文件，跳过第三方声明检查，由 Vite 负责输出。frontend 根目录同名软链接供工具自动发现。
 - ZEMS_TEST_DATABASE_URL 仅传给 pytest，用专用测试库。ZEMS_ROOT 由原生启动器指定应用根目录，源码默认从代码位置推导。两者不写入 dotenv 文件。构建依赖和版本由 pyproject.toml、uv.lock、frontend/package.json 和 package-lock.json 管理。
+
+摄像头录像目录可通过 `ZEMS_CAMERA_STORAGE_DIR` 指定，默认位于安装根目录的 `data/cameras`。参见[摄像头配置与运行](../docs/development.md#rtsp-摄像头)。

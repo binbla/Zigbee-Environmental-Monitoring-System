@@ -62,12 +62,14 @@ Paho 建立 MQTT 5 持久会话，以 QoS 1 订阅 base_topic/#。单个采集�
 | GET /settings | admin | values、defaults 和 revision |
 | PUT /settings | admin、同源、revision 与完整 values，缩短保留期需 confirm_retention=true | 保存覆盖参数并唤醒实时推送，版本冲突返回 409 |
 | GET /snapshot | 无 | generated_at、web_title、retention_days、metric_stale_seconds、room_revision、bridge、totals、ambient、devices 嵌套树 |
-| GET /history | period 取 15m、1h、6h、24h、7d、30d、all（完整保留期），默认 1h。或成对指定带时区的 start、end。可选 device_id、channel_id、sensor_id、statistics | from、to、bucket_seconds、truncated、series |
+| GET /history | period 取 15m、1h、6h、24h、7d、30d、all（完整保留期），默认 1h。或成对指定带时区的 start、end。可选 device_id、channel_id、sensor_id、statistics、averages、average_only、average_channel_ids | from、to、bucket_seconds、truncated、series。启用 averages 或 average_only 时返回 averages |
 | PATCH /resources/{kind}/{resource_id} | kind 为 devices、channels。name 最长 80，channels 另有 description 最长 400，传 null 清空 | id 和 name |
 | GET /room，PUT /room | 写入 revision 和 layout | 已保存的 revision 与 layout |
 | WS /live | Origin 与 Cookie，连接后自动订阅 | type 为 snapshot，realtime 表示通知链路连接状态，data 同总览 |
 
-总览和历史使用 web/queries/sources.py 按监测点、指标类型选择最小活动 Endpoint，快照中的 primary 标识绘图来源。显式查询 sensor_id 可查原始来源。历史按数据库行 ID 过滤，例 `/api/v1/history?sensor_id=1&period=6h&statistics=true`。时间窗左闭右开，自动裁剪至配置的保留期。最多返回 32 个指标，truncated 为真时缩小筛选范围。每个指标按 date_bin 聚合约 360 桶，最小桶宽 3 秒，点为 [桶开始时间, 均值, 最小, 最大, 条数]。统计基于原始观察，包含总数、极值、平均、中位数、总体标准差和快照数。只有存在预期周期、有 reported 覆盖且无未验证快照时才计算缺失率，按生命周期内已占周期数估算。比较使用前一等长区间，受同一保留窗限制。
+总览和历史使用 web/queries/sources.py 按监测点、指标类型选择最小活动 Endpoint，快照中的 primary 标识绘图来源。显式查询 sensor_id 可查原始来源。历史按数据库行 ID 过滤，例 `/api/v1/history?sensor_id=1&period=6h&statistics=true`。时间窗左闭右开，自动裁剪至配置的保留期。最多返回 32 个指标，truncated 为真时缩小筛选范围。每个指标按 date_bin 聚合约 360 桶，最小桶宽 3 秒。明细和平均曲线都以 Unix 纪元（UTC）对齐桶边界，使桶宽相同时滚动刷新不会重新切分重叠时段。首尾桶仅统计查询范围内的观测。明细点为 [桶开始时间, 均值, 最小, 最大, 条数]。统计基于原始观察，包含总数、极值、平均、中位数、总体标准差和快照数。只有存在预期周期、有 reported 覆盖且无未验证快照时才计算缺失率，按生命周期内已占周期数估算。比较使用前一等长区间，受同一保留窗限制。
+
+首页和历史分析的「环境趋势」可以先选采集器，再选择显示采集器、叠加平均值或只显示平均值。前端使用 `average_only=true` 请求均线，并重复传入 `average_channel_ids` 指定已选监测点（最多 64 个）。该筛选与设备、监测点和传感器范围取交集。服务端按指标类型和单位分组，在每个时间桶内先计算各监测点均值，再对有记录的监测点等权平均。点格式为 `[桶开始时间, 均值, 参与监测点数]`。均线计算使用筛选后的来源，覆盖明细列表上限之外的指标。
 
 ## 开发、测试和发布
 
@@ -144,7 +146,7 @@ frontend/src/components/room/heatmap/field.ts 定义 SpatialModel 和模型注�
 
 工具在 `backend/zems/web/ai/tools.py` 中注册，声明参数和处理函数。内置工具查询实时摘要、节点状态和过去 1–24 小时的历史统计。新增工具沿用现有查询和权限边界。
 
-AI 管理设置通过 `GET/PUT /api/v1/ai/settings` 提供，需管理员登录，PUT 还需同源请求。设置写入独立的 `configs/ai.local.json`（权限 0600，不纳入 Git），首次使用环境变量作为默认值；URL 与模型同时为空可禁用 AI。PUT 省略 `api_key` 保留现有值，传 `null` 清除，非空字符串替换；接口仅返回密钥是否已配置。修改立即影响状态与新对话。
+AI 管理设置通过 `GET/PUT /api/v1/ai/settings` 提供，需管理员登录，PUT 还需同源请求。设置写入独立的 `configs/ai.local.json`（权限 0600，不纳入 Git），首次使用环境变量作为默认值；URL 与模型同时为空可禁用 AI。PUT 省略 `api_key`、传空字符串或 `null` 都保留现有值，输入非空值才覆盖；接口仅返回密钥是否已配置。修改立即影响状态与新对话。
 
 在系统设置的「AI 助手配置」中可设置运行参数。API 的 `runtime` 对象包含 `reasoning_effort`、`temperature`、`max_completion_tokens` 和 `timeout_seconds`。前三项仅在设置了值时随每轮 Chat Completions 请求发送，模型需支持所选参数。超时用于每轮上游 HTTP 请求的连接和读取，留空为 15 秒。将字段设为 `null` 恢复默认，旧客户端的 PUT 省略整个 `runtime` 时保留已保存的运行参数。
 
@@ -168,3 +170,13 @@ AI 管理设置通过 `GET/PUT /api/v1/ai/settings` 提供，需管理员登录�
 ```
 
 仅支持 `127.0.0.1:5173` 或 `127.0.0.1:8765`；可用 `--username`、`--password-file`、`--timeout` 调整账号、凭据文件和等待时间。截图可能包含敏感页面数据，请妥善保管。
+
+## RTSP 摄像头
+
+管理员在「系统设置 → 摄像头管理」填写名称、描述、厂商、型号和布局绑定位置。RTSP 访问设置包括协议、地址、端口、用户、密码和资源路径，资源路径可写成 `stream1&channel=1` 或 `/stream1&channel=1`，系统会自动补上缺失的前导斜杠并保留原有参数。RTSP 默认端口 554，RTSPS 默认端口 322。已有完整 RTSP 地址会拆分为这些字段，密码不会回显。编辑时密码留空保留原值，输入新密码则覆盖。更换访问目标时需填入新密码。
+
+首页和管理列表可直接打开摄像头后台。默认管理地址为 `http://<摄像头地址>:80`，可覆盖为完整 HTTP 或 HTTPS URL。打开管理页的设备需要能直达该地址，ZEMS 的媒体中转用于直播。执行 `uv run zems migrate` 部署新的管理地址字段，旧摄像头配置自动沿用。
+
+在 ZEMS 主机安装带 libx264 的 FFmpeg，并确保主机能访问摄像头 RTSP 端口。首页点击播放后，服务端以 TCP 拉取 RTSP 并转成同源 HLS。浏览器只需要能访问 ZEMS。默认转码最高 1280×720、15 帧/秒，视频目标码率约 1.2 Mbps，无音轨。最多四路按需直播，空闲约 60 秒后停止。直播有数秒缓冲。
+
+录像默认关闭。管理员开启某台摄像头的录像后，Web 服务持续采集并按约 60 秒切分 MP4，首页可查看最近的已完成分段。单个 Web 实例最多八路录像。默认写入安装目录的 `data/cameras`，可在 `configs/zems.env` 设置 `ZEMS_CAMERA_STORAGE_DIR` 指向专用磁盘上的私有目录。完成的录像按七天和约 10 GiB 的总量滚动清理，正在写入的分段不计入软上限。使用多进程或多台 Web 实例时，录像和媒体目录需要专用单实例或独立协调。删除配置立即撤销其媒体访问，历史文件由保留策略清理。备份或复用媒体目录时应与对应数据库一起管理。

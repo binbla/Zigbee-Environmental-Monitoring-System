@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CameraDashboard } from '../modules/Cameras'
 import { Activity, ArrowRight, CircuitBoard, Droplets, RadioTower, Thermometer, Timer, Wifi } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Period, Snapshot } from '../api/client'
@@ -24,7 +25,8 @@ export function latestReceived(snapshot: Snapshot) {
 export default function Dashboard({snapshot, theme, connection, isAdmin}: PageProps) {
   const [period, setPeriod] = useState<Period>('1h')
   const last = latestReceived(snapshot)
-  const {data, loading, error, retry} = useHistory(new URLSearchParams({period}), last, connection)
+  const historyParams = new URLSearchParams({period})
+  const result = useHistory(historyParams, last, connection)
   const {totals, ambient, bridge} = snapshot
   const hasSnapshots = snapshot.devices.some(device => device.channels.some(channel =>
     channel.sensors.some(sensor => !sensor.retired_at && sensor.metrics.some(metric => metric.quality?.includes('snapshot')))))
@@ -58,9 +60,10 @@ export default function Dashboard({snapshot, theme, connection, isAdmin}: PagePr
     </div>
 
     <RoomPanel snapshot={snapshot} isAdmin={isAdmin}/>
+    <CameraDashboard/>
 
     <div className="overview-grid">
-      <TrendPanel {...{data, loading, error, retry, theme}}
+      <TrendPanel {...result} {...{historyParams, connection, theme}}
         actions={<PeriodSelect days={snapshot.retention_days} value={period} onChange={setPeriod}/>}/>
       <aside className="side-stack">
         <section className="panel network-panel">

@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from math import ceil
 
 import sqlalchemy as sa
@@ -6,7 +7,11 @@ from ... import models as m
 from .sources import primary_metrics
 
 
-def history(connection, start, end, seconds, *, device_id=None, channel_id=None, sensor_id=None, statistics=False):
+BUCKET_ORIGIN = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
+def history(connection, start, end, seconds, *, device_id=None, channel_id=None, sensor_id=None,
+            statistics=False, averages=False, average_channel_ids=None, average_only=False):
     selected = (
         sa.select(
             m.metrics.c.id.label("metric_id"), m.metrics.c.measurement_type, m.metrics.c.unit,
@@ -32,15 +37,22 @@ def history(connection, start, end, seconds, *, device_id=None, channel_id=None,
         selected = selected.where(m.sensors.c.id == sensor_id)
     else:
         selected = selected.where(m.metrics.c.id.in_(primary_metrics()))
+    if average_only:
+        return {"from": start, "to": end, "bucket_seconds": seconds, "truncated": False, "series": [],
+                "averages": _average_series(connection, selected, start, end, seconds, average_channel_ids)}
     definitions = list(connection.execute(selected.limit(33)).mappings())
     series = {row["metric_id"]: {**row, "points": [], "stats": None} for row in definitions[:32]}
+    result = {"from": start, "to": end, "bucket_seconds": seconds, "truncated": len(definitions) > 32,
+              "series": list(series.values())}
     if not series:
-        return {"from": start, "to": end, "bucket_seconds": seconds, "truncated": False, "series": []}
+        if averages:
+            result["averages"] = []
+        return result
     value = m.measurements.c.value
     stamp = m.measurements.c.observed_at
     metric = m.measurements.c.metric_id
     where = (stamp >= start, stamp < end, metric.in_(series))
-    bucket = sa.func.date_bin(sa.func.make_interval(0, 0, 0, 0, 0, 0, seconds), stamp, start).label("bucket")
+    bucket = _bucket(stamp, seconds)
     buckets = sa.select(
         metric, bucket, sa.func.avg(value), sa.func.min(value), sa.func.max(value), sa.func.count(),
     ).where(*where).group_by(metric, bucket).order_by(metric, bucket)
@@ -70,5 +82,43 @@ def history(connection, start, end, seconds, *, device_id=None, channel_id=None,
                 "median": median, "deviation": deviation, "snapshot_count": snapshots,
                 "missing_rate": missing,
             }
-    return {"from": start, "to": end, "bucket_seconds": seconds, "truncated": len(definitions) > 32,
-            "series": list(series.values())}
+    if averages:
+        result["averages"] = _average_series(connection, selected, start, end, seconds, average_channel_ids)
+    return result
+
+
+def _bucket(stamp, seconds):
+    return sa.func.date_bin(sa.func.make_interval(0, 0, 0, 0, 0, 0, seconds), stamp, BUCKET_ORIGIN).label("bucket")
+
+
+def _average_series(connection, selected, start, end, seconds, channel_ids):
+    if channel_ids is not None:
+        selected = selected.where(m.channels.c.id.in_(channel_ids))
+    value = m.measurements.c.value
+    stamp = m.measurements.c.observed_at
+    metric = m.measurements.c.metric_id
+    bucket = _bucket(stamp, seconds)
+    sources = selected.order_by(None).subquery("selected_metrics")
+    per_point = (
+        sa.select(sources.c.channel_id, sources.c.measurement_type, sources.c.unit,
+                  sources.c.label, sources.c.decimals, bucket,
+                  sa.func.avg(value).label("point_mean"))
+        .select_from(m.measurements.join(sources, metric == sources.c.metric_id))
+        .where(stamp >= start, stamp < end)
+        .group_by(sources.c.channel_id, sources.c.measurement_type, sources.c.unit,
+                  sources.c.label, sources.c.decimals, bucket)
+        .subquery("per_point")
+    )
+    averaged = (sa.select(per_point.c.measurement_type, per_point.c.unit,
+                          per_point.c.label, per_point.c.decimals, per_point.c.bucket,
+                          sa.func.avg(per_point.c.point_mean), sa.func.count(per_point.c.point_mean))
+                .group_by(per_point.c.measurement_type, per_point.c.unit,
+                          per_point.c.label, per_point.c.decimals, per_point.c.bucket)
+                .order_by(per_point.c.measurement_type, per_point.c.unit, per_point.c.bucket))
+    groups = {}
+    for kind, unit, label, decimals, at, mean, count in connection.execute(averaged):
+        key = (kind, unit, label, decimals)
+        group = groups.setdefault(key, {"measurement_type": kind, "unit": unit,
+                                         "label": label, "decimals": decimals, "points": []})
+        group["points"].append([at, mean, count])
+    return list(groups.values())

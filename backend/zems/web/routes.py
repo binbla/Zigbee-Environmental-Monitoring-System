@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from math import ceil
-from typing import Literal
+from typing import Annotated, Literal
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -38,6 +38,9 @@ def read_history(
     channel_id: int | None = Query(default=None, ge=1),
     sensor_id: int | None = Query(default=None, ge=1),
     statistics: bool = False,
+    averages: bool = False,
+    average_channel_ids: Annotated[list[Annotated[int, Field(gt=0)]] | None, Query(max_length=64)] = None,
+    average_only: bool = False,
 ):
     now = datetime.now(timezone.utc)
     if (start is None) != (end is None):
@@ -53,7 +56,8 @@ def read_history(
         return history(
             connection.execution_options(isolation_level="REPEATABLE READ"),
             from_time, to_time, seconds, device_id=device_id,
-            channel_id=channel_id, sensor_id=sensor_id, statistics=statistics,
+            channel_id=channel_id, sensor_id=sensor_id, statistics=statistics, averages=averages,
+            average_channel_ids=average_channel_ids, average_only=average_only,
         )
 
 

@@ -78,6 +78,8 @@ class Settings(BaseSettings, WebOptions):
         extra="forbid", hide_input_in_errors=True,
     )
 
+    camera_storage_dir: Path | None = None
+
     ai_chat_url: str | None = None
     ai_model: str | None = None
     ai_api_key: SecretStr | None = None

@@ -1,4 +1,4 @@
-.settings { max-width: 980px }
+.settings { width: 100%; min-width: 0 }
 .settings fieldset { padding: 0; margin: 0; border: 0; min-width: 0; display: grid; gap: 16px }
 .settings .panel { padding: 0 22px }
 .settings h2 { display: flex; gap: 10px; align-items: center; font-size: 15px; padding: 18px 0 }
@@ -58,11 +58,6 @@
 .ai-settings { margin-bottom: 16px }
 .ai-settings .panel { padding-bottom: 16px }
 .ai-settings fieldset { gap: 0 }
-.ai-clear-key { display: flex; align-items: center; gap: 8px; cursor: pointer }
-.ai-clear-key input {
-  flex: 0 0 16px; width: 16px; height: 16px; margin: 0; padding: 0;
-  accent-color: var(--lime); cursor: inherit;
-}
 
 .ai-runtime { border-top: 1px solid var(--rule); padding-top: 16px }
 .ai-runtime h3 { margin: 0; font-size: 13px }

@@ -106,12 +106,14 @@ export interface Series {
   points: Point[]
   stats: Statistics | null
 }
+export interface AverageSeries { measurement_type: MetricKind; unit: string; label: string; decimals: number; points: [string, number, number][] }
 export interface History {
   from: string
   to: string
   bucket_seconds: number
   truncated: boolean
   series: Series[]
+  averages?: AverageSeries[]
 }
 
 export class ApiError extends Error {

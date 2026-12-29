@@ -95,8 +95,15 @@ def test_ai_settings_permissions_and_hot_reload(tmp_path):
     switched = {**data, "chat_url": "http://localhost:9001/v1/chat/completions"}
     assert c.put('/api/v1/ai/settings', headers=headers, json=switched).status_code == 422
     assert c.get('/api/v1/ai/settings').json()['chat_url'] == data['chat_url']
+    for blank in ("", None):
+        assert c.put('/api/v1/ai/settings', headers=headers, json={**data, "api_key": blank}).json()["key_configured"]
+        assert c.put('/api/v1/ai/settings', headers=headers, json={**switched, "api_key": blank}).status_code == 422
+        assert json.loads(path.read_text())["api_key"] == "dummy-secret"
+    replacement = c.put('/api/v1/ai/settings', headers=headers, json={**switched, "api_key": "new-dummy-key"})
+    assert replacement.status_code == 200 and "new-dummy-key" not in replacement.text
+    assert json.loads(path.read_text())["api_key"] == "new-dummy-key"
     data.update(chat_url='', model='', api_key=None)
-    assert c.put('/api/v1/ai/settings', headers=headers, json=data).json()['key_configured'] is False
+    assert c.put('/api/v1/ai/settings', headers=headers, json=data).json()['key_configured'] is True
     assert not c.get('/api/v1/ai/status').json()['enabled']
     assert c.post('/api/v1/ai/chat', headers=headers, json={"messages": [{"role": "user", "content": "x"}]}).status_code == 503
     assert create_app(settings=settings, ai_settings_path=path).state.ai_settings.describe()['model'] == ''

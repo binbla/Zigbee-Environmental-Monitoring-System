@@ -171,6 +171,6 @@ async def update_settings(request: Request):
     try:
         return await run_in_threadpool(request.app.state.ai_settings.save, body)
     except ValueError:
-        raise HTTPException(422, "更换端点时请替换或清除 API Key") from None
+        raise HTTPException(422, "更换端点时请输入新端点的 API Key") from None
     except OSError:
         raise HTTPException(500, "无法保存 AI 设置") from None

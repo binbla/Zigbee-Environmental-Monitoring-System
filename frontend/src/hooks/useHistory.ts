@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type History } from '../api/client'
 
 interface HistoryState { key: string; data: History | null; error: string }
-export function useHistory(params: URLSearchParams, received: string | null, connection: number, enabled = true) {
+export function useHistory(params: URLSearchParams, received: string | null, connection: number, enabled = true, retainFor?: string) {
   const key = params.toString()
+  const viewKey = retainFor ?? key
   const rolling = !params.has('start')
   const [state, setState] = useState<HistoryState>({ key: '', data: null, error: '' })
   const head = useRef(received)
@@ -28,17 +29,19 @@ export function useHistory(params: URLSearchParams, received: string | null, con
     if (!enabled) return
     const controller = new AbortController()
     api<History>('/history?' + key, {signal: controller.signal}).then(data => {
-      setState({key, data: normalizeHistory(data), error: ''})
+      if (!controller.signal.aborted) setState({key: viewKey, data: normalizeHistory(data), error: ''})
     }).catch(reason => {
-      if (!controller.signal.aborted) setState({key, data: null, error: reason.message})
+      if (!controller.signal.aborted) setState(previous => ({
+        key: viewKey, data: retainFor !== undefined && previous.key === viewKey ? previous.data : null, error: reason.message,
+      }))
     })
     return () => controller.abort()
-  }, [key, connection, revision, enabled])
+  }, [key, viewKey, connection, revision, enabled, retainFor])
 
   return {
-    data: state.key === key ? state.data : null,
-    error: state.key === key ? state.error : '',
-    loading: enabled && (state.key !== key || (!state.data && !state.error)),
+    data: state.key === viewKey ? state.data : null,
+    error: state.key === viewKey ? state.error : '',
+    loading: enabled && (state.key !== viewKey || (!state.data && !state.error)),
     retry: () => setRevision(value => value + 1),
   }
 }

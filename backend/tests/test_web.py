@@ -67,6 +67,13 @@ def test_history_bounds_statistics_and_permissions(console):
     assert series["temperature"]["stats"]["median"] == 24.5
     assert series["temperature"]["stats"]["missing_rate"] is None
     assert series["humidity"]["points"][0][-1] == 1
+    channel_id = series["temperature"]["channel_id"]
+    average = console.get("/api/v1/history", params={"average_only": "true", "average_channel_ids": [channel_id]})
+    assert average.is_success and average.json()["series"] == []
+    assert {row["measurement_type"]: row["points"][0][1:] for row in average.json()["averages"]} == {
+        "temperature": [24.5, 1], "humidity": [51.0, 1],
+    }
+    assert console.get("/api/v1/history", params={"average_channel_ids": [0]}).status_code == 422
     now = datetime.now(timezone.utc)
     too_old = console.get("/api/v1/history", params={
         "start": (now - timedelta(days=8)).isoformat(), "end": (now - timedelta(days=7, hours=1)).isoformat(),

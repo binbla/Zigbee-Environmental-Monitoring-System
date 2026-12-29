@@ -51,7 +51,8 @@ export function HistoryView({snapshot, theme, connection, scope = {}, comparison
       .map(metric => metric.received_at).filter((value): value is string => !!value)
       .sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null
     : latestReceived({...snapshot, devices: scopedDevices})
-  const result = useHistory(paramsFor(period, scope, custom), tail, connection)
+  const historyParams = paramsFor(period, scope, custom)
+  const result = useHistory(historyParams, tail, connection)
   const previous = compare ? previousOf(result.data, snapshot.retention_days) : null
   // Keep the comparison range stable while the live current range moves.
   const baseline = previous && !custom ? {
@@ -59,7 +60,7 @@ export function HistoryView({snapshot, theme, connection, scope = {}, comparison
     end: new Date(Math.floor(Date.parse(previous.end) / 60000) * 60000).toISOString(),
   } : previous
   const compareResult = useHistory(paramsFor(period, scope, baseline), null, connection,
-    !!(baseline && baseline.start < baseline.end))
+    !!(baseline && baseline.start < baseline.end), historyParams.toString())
   const rows = result.data?.series.filter(item => item.stats) || []
 
   function applyRange(event: FormEvent) {
@@ -89,8 +90,9 @@ export function HistoryView({snapshot, theme, connection, scope = {}, comparison
         <button className="primary">应用</button>{invalid && <span role="alert" className="form-error">{invalid}</span>}
       </form>}
     </div>
-    {compare && (!previous || compareResult.error) && <div className="note"><CircleHelp size={15}/> 保留窗口内没有可用的前一时段。</div>}
-    <TrendPanel {...result} comparison={compare ? compareResult.data : null} theme={theme} zoom/>
+    {compare && ((result.data && !previous) || compareResult.error) && <div className="note"><CircleHelp size={15}/> 保留窗口内没有可用的前一时段。</div>}
+    <TrendPanel {...result} {...{historyParams, connection, theme}}
+      comparison={compare ? compareResult.data : null} zoom/>
     <section className="panel">
       <div className="panel-heading"><div className="panel-title"><span className="heading-icon"><ChartNoAxesCombined size={17}/></span><div>
         <h2>区间统计</h2><p>基于区间内的原始观测记录</p>

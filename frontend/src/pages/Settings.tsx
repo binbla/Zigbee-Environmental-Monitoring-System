@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Check, Globe, Radio, RotateCcw, Save, Timer } from 'lucide-react'
 import { api, ApiError, type Branding } from '../api/client'
 import AiSettings from './AiSettings'
+import { CameraSettings } from '../modules/Cameras'
 import DeploymentSettings, {type Deployment, type Secrets} from './DeploymentSettings'
 import { Empty, Heading, Logo } from '../components/Common'
 import './settings.css'
@@ -65,6 +66,7 @@ export default function Settings({refresh, onAiSaved}: {refresh: () => void; onA
 
   return <>
     <Heading label="管理控制台" title="系统设置" caption="网站与监控设置立即生效，连接参数在对应服务重启后应用。"/>
+    <CameraSettings/>
     <AiSettings onSaved={onAiSaved}/>
     <form className="settings" onSubmit={submit}>
       <fieldset disabled={saving}>

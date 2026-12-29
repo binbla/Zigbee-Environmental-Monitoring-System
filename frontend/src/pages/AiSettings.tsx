@@ -40,7 +40,6 @@ export default function AiSettings({onSaved}: {onSaved: () => void}) {
   const [key, setKey] = useState('')
   const [prompt, setPrompt] = useState('')
   const [runtime, setRuntime] = useState<RuntimeOptions>(defaults)
-  const [clearKey, setClearKey] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
@@ -53,7 +52,6 @@ export default function AiSettings({onSaved}: {onSaved: () => void}) {
     setRuntime(value.runtime ?? defaults)
     setPrompt(value.system_prompt ?? '')
     setKey('')
-    setClearKey(false)
   }
 
   useEffect(() => {
@@ -74,9 +72,9 @@ export default function AiSettings({onSaved}: {onSaved: () => void}) {
     .some(field => runtime[field] !== savedRuntime[field])
   const systemPrompt = prompt.trim() ? prompt : ''
   const changed = record && (endpoint !== record.chat_url || modelName !== record.model
-    || !!key || clearKey || runtimeChanged || systemPrompt !== (record.system_prompt ?? ''))
+    || !!key || runtimeChanged || systemPrompt !== (record.system_prompt ?? ''))
   const complete = Boolean(endpoint) === Boolean(modelName)
-  const needsKeyDecision = Boolean(record?.key_configured && endpoint && endpoint !== record.chat_url && !key && !clearKey)
+  const needsKeyDecision = Boolean(record?.key_configured && endpoint && endpoint !== record.chat_url && !key)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -87,7 +85,7 @@ export default function AiSettings({onSaved}: {onSaved: () => void}) {
     try {
       const result = await api<AiSettingsRecord>('/ai/settings', {
         method: 'PUT',
-        body: JSON.stringify({chat_url: endpoint, model: modelName, api_key: clearKey ? null : key || undefined, runtime, system_prompt: systemPrompt}),
+        body: JSON.stringify({chat_url: endpoint, model: modelName, api_key: key || undefined, runtime, system_prompt: systemPrompt}),
       })
       adopt(result)
       setSaved(true)
@@ -117,14 +115,9 @@ export default function AiSettings({onSaved}: {onSaved: () => void}) {
           <label>API Key
             <input type="password" autoComplete="new-password" value={key} maxLength={4096}
               placeholder={record.key_configured ? '已配置，留空保留' : '未配置，可选'}
-              disabled={clearKey} onChange={event => setKey(event.target.value)} />
+              onChange={event => setKey(event.target.value)} />
           </label>
-          {record.key_configured && <label className="ai-clear-key full">
-            <input type="checkbox" checked={clearKey} onChange={event => {
-              setClearKey(event.target.checked)
-              if (event.target.checked) setKey('')
-            }} />清除已保存的 API Key
-          </label>}
+
         </div>
         <div className="ai-prompt">
           <label htmlFor="ai-system-prompt">系统提示词</label>
@@ -156,7 +149,7 @@ export default function AiSettings({onSaved}: {onSaved: () => void}) {
           <p className="settings-note">仅设置当前模型支持的参数。思考强度、温度和 Token 上限留空时使用端点默认值。超时留空时，每次上游请求的连接和读取超时为 15 秒。</p>
         </div>
         <p className="settings-note">{needsKeyDecision
-          ? '更换端点时，请输入新端点的 API Key，或选择清除旧 Key。'
+          ? '更换端点时，请输入新端点的 API Key。'
           : '清空端点和模型并保存可停用 AI 助手。'}</p>
         <div className="settings-actions">
           <span role="status">{saved ? '已保存并生效' : ''}</span>
