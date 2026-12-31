@@ -34,8 +34,8 @@ path.write_text("// ZEMS 房间布局，单位为米。channel_id 为 null 表�
                 + layout.model_dump_json(indent=2) + "\n", encoding="utf-8")
 PYTHON
 cp scripts/{install,uninstall,update}.sh scripts/update.py README.md "$out/"
-mkdir -p "$out/doc"
-cp doc/{user-guide,developer-guide}.md "$out/doc/"
+mkdir -p "$out/docs"
+cp docs/{user-guide,developer-guide}.md "$out/docs/"
 cc -Wall -Wextra -Werror -O2 -static -s scripts/launcher.c -o "$out/zems"
 uv export --locked --no-dev --no-emit-project --no-header >"$out/requirements.txt"
 mkdir "$stage/source"

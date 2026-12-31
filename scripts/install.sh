@@ -34,7 +34,7 @@ printf '%s\n' "$mode" > "$root/.zems-installed"
 rm -f "$root/.zems-kept"
 trap 'echo "安装未完成，可用 $root/uninstall.sh 回收文件" >&2' ERR
 mkdir -p "$root/configs"
-cp -R backend frontend doc README.md "$root/"
+cp -R backend frontend docs README.md "$root/"
 cp -R configs/systemd configs/alembic.ini configs/secrets.env.example "$root/configs/"
 if [[ $cfg == configs ]]; then
     cp configs/{zems.env,secrets.env,room.jsonc} "$root/configs/"

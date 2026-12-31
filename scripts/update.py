@@ -17,7 +17,7 @@ RELEASES = "https://github.com/binbla/Zigbee-Environmental-Monitoring-System/rel
 ROOT = Path.home() / ".local/share/zems"
 BIN = Path.home() / ".local/bin/zems"
 UNITS = ("zems-web.service", "zems-ingest.service", "zems-clean.timer")
-FILES = (".venv", "backend", "frontend", "doc", "README.md", "uninstall.sh",
+FILES = (".venv", "backend", "frontend", "docs", "README.md", "uninstall.sh",
          "update.sh", "update.py", "configs/systemd", "configs/alembic.ini",
          "configs/secrets.env.example", ".launcher.sha256")
 RETIRED_FILES = ("docs", "configs/README.md")
