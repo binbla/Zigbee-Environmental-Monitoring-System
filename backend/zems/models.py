@@ -171,6 +171,7 @@ cameras = table(
     sa.Column("recording_enabled", sa.Boolean, nullable=False, server_default=sa.false()),
     sa.Column("rtsp_url", sa.Text),
     sa.Column("management_url", sa.Text),
+    sa.Column("channels", JSONB, nullable=False, server_default=sa.text("'[]'::jsonb")),
     sa.Column("created_at", utc, nullable=False, server_default=sa.func.now()),
     sa.Column("updated_at", utc, nullable=False, server_default=sa.func.now()),
     sa.CheckConstraint("NOT recording_enabled OR enabled", name="camera_recording_requires_enabled"),

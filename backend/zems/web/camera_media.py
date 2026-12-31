@@ -7,7 +7,7 @@ import subprocess
 import threading
 import time
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -50,16 +50,16 @@ class CameraMedia:
                 proc.kill()
                 proc.wait()
 
-    def _start(self, row, kind):
+    def _start(self, row, kind, live_key=None):
         camera_id = int(row['id'])
         source = row.get('rtsp_url')
         if not source or not str(source).lower().startswith(('rtsp://', 'rtsps://')):
             return None
         now = time.monotonic()
-        key = (kind, camera_id)
+        key = (kind, live_key if live_key is not None else camera_id)
         if now < self.failures.get(key, 0):
             return None
-        directory = self._dir(kind, camera_id)
+        directory = self._live_dir(live_key) if kind == 'live' and live_key is not None else self._dir(kind, camera_id)
         if kind == 'live':
             for path in directory.iterdir():
                 if LIVE_NAME.fullmatch(path.name) and not path.is_symlink():
@@ -80,12 +80,57 @@ class CameraMedia:
             return None
         return {'proc': proc, 'source': source, 'last': now, 'token': token if kind == 'record' else None}
 
+    def _live_dir(self, key):
+        camera_id, channel_id, stream_id = key
+        directory = self._dir('live', camera_id) / channel_id / stream_id
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        return directory
+
+    def start_stream(self, row, channel_id, stream_id, viewer_id):
+        from . import camera_access
+        key = (int(row['id']), channel_id, stream_id)
+        with self.lock:
+            self._refresh(self.live, 'live')
+            source = camera_access.live_source(row, channel_id, stream_id) if row.get('enabled') else None
+            entry = self.live.get(key)
+            if entry and entry['source'] != source:
+                self._stop(entry)
+                del self.live[key]
+                entry = None
+            if not source:
+                raise HTTPException(409, '通道或码流不可用')
+            if not entry and len(self.live) < self.max_live:
+                entry = self._start({**row, 'rtsp_url': source}, 'live', key)
+                if entry:
+                    entry['viewers'] = {}
+                    self.live[key] = entry
+            if entry:
+                now = time.monotonic()
+                entry['viewers'][viewer_id] = now
+                entry['last'] = now
+            return bool(entry and (self._live_dir(key) / 'playlist.m3u8').is_file())
+
+    def release_stream(self, key, viewer_id):
+        with self.lock:
+            self._refresh(self.live, 'live')
+            entry = self.live.get(key)
+            if entry:
+                entry['viewers'].pop(viewer_id, None)
+                if not entry['viewers']:
+                    self._stop(entry)
+                    del self.live[key]
+
     def _refresh(self, entries, kind):
         now = time.monotonic()
         for camera_id, entry in list(entries.items()):
             if entry['proc'].poll() is not None:
                 self.failures[(kind, camera_id)] = now + 15
                 del entries[camera_id]
+            elif kind == 'live' and 'viewers' in entry:
+                entry['viewers'] = {v: t for v, t in entry['viewers'].items() if now - t <= self.idle_seconds}
+                if not entry['viewers']:
+                    self._stop(entry)
+                    del entries[camera_id]
             elif kind == 'live' and now - entry['last'] > self.idle_seconds:
                 self._stop(entry)
                 del entries[camera_id]
@@ -115,7 +160,13 @@ class CameraMedia:
             self._refresh(self.recorders, 'record')
             enabled = {int(row['id']): row for row in camera_rows if row['enabled']}
             for camera_id, entry in list(self.live.items()):
-                if camera_id not in enabled or enabled[camera_id]['rtsp_url'] != entry['source']:
+                from . import camera_access
+                if isinstance(camera_id, tuple):
+                    device, channel, stream = camera_id
+                    source = camera_access.live_source(enabled[device], channel, stream) if device in enabled else None
+                else:
+                    source = enabled[camera_id].get('rtsp_url') if camera_id in enabled else None
+                if source != entry['source']:
                     self._stop(entry)
                     del self.live[camera_id]
             rows = {camera_id: row for camera_id, row in enabled.items() if row['recording_enabled']}
@@ -207,6 +258,58 @@ def _file(directory, name):
     content_types = {'.m3u8': 'application/vnd.apple.mpegurl', '.ts': 'video/mp2t', '.mp4': 'video/mp4'}
     return FileResponse(path, media_type=content_types[path.suffix],
                         headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
+
+
+def _stream_key(camera_id, channel_id, stream_id, viewer_id):
+    if not re.fullmatch(r'(?:[1-9]|1[0-6])', channel_id) or stream_id not in ('main', 'sub'):
+        raise HTTPException(404)
+    try:
+        viewer = str(UUID(viewer_id))
+    except (ValueError, AttributeError):
+        raise HTTPException(422, '无效的 viewer_id')
+    return (camera_id, channel_id, stream_id), viewer
+
+
+@router.post('/{camera_id}/channels/{channel_id}/streams/{stream_id}/live')
+def stream_start(camera_id: int, channel_id: str, stream_id: str, viewer_id: str, request: Request):
+    require_origin(request)
+    key, viewer = _stream_key(camera_id, channel_id, stream_id, viewer_id)
+    row = _camera(request, camera_id)
+    if not shutil.which('ffmpeg'):
+        raise HTTPException(503, '服务端尚未安装 FFmpeg')
+    ready = request.app.state.camera_media.start_stream(row, channel_id, stream_id, viewer)
+    return {'ready': ready, 'url': f'/api/v1/cameras/{camera_id}/channels/{channel_id}/streams/{stream_id}/live/{viewer}/playlist.m3u8'}
+
+
+@router.delete('/{camera_id}/channels/{channel_id}/streams/{stream_id}/live')
+def stream_release(camera_id: int, channel_id: str, stream_id: str, viewer_id: str, request: Request):
+    require_origin(request)
+    key, viewer = _stream_key(camera_id, channel_id, stream_id, viewer_id)
+    _camera(request, camera_id)
+    request.app.state.camera_media.release_stream(key, viewer)
+    return {'ok': True}
+
+
+@router.get('/{camera_id}/channels/{channel_id}/streams/{stream_id}/live/{viewer_id}/{filename}')
+def stream_file(camera_id: int, channel_id: str, stream_id: str, viewer_id: str, filename: str, request: Request):
+    from . import camera_access
+    key, viewer = _stream_key(camera_id, channel_id, stream_id, viewer_id)
+    row = _camera(request, camera_id)
+    manager = request.app.state.camera_media
+    if not LIVE_NAME.fullmatch(filename):
+        raise HTTPException(404)
+    with manager.lock:
+        manager._refresh(manager.live, 'live')
+        entry = manager.live.get(key)
+        source = camera_access.live_source(row, channel_id, stream_id) if row.get('enabled') else None
+        if entry and entry['source'] != source:
+            manager._stop(entry)
+            del manager.live[key]
+            entry = None
+        if not entry or viewer not in entry['viewers']:
+            raise HTTPException(404)
+        entry['viewers'][viewer] = entry['last'] = time.monotonic()
+        return _file(manager._live_dir(key), filename)
 
 
 @router.post('/{camera_id}/live')

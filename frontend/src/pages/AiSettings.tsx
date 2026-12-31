@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Bot, Save } from 'lucide-react'
 import { api, ApiError } from '../api/client'
+import SettingsCard from './SettingsCard'
 
 const reasoningLevels = [
   ['none', '关闭'], ['minimal', '最少'], ['low', '低'],
@@ -98,10 +99,8 @@ export default function AiSettings({onSaved}: {onSaved: () => void}) {
   }
 
   return <form className="settings ai-settings" onSubmit={submit}>
-    <section className="panel" aria-labelledby="ai-settings-heading">
-      <h2 id="ai-settings-heading"><Bot size={18}/>AI 助手配置
-        {record && <span>{record.chat_url && record.model ? '已启用' : '未启用'}</span>}
-      </h2>
+    <SettingsCard headingId="ai-settings-heading" title="AI 助手配置" icon={<Bot size={18}/>}
+      status={record ? (record.chat_url && record.model ? '已启用' : '未启用') : undefined}>
       {record ? <fieldset disabled={saving} onChange={() => {setSaved(false); setError('')}}>
         <div className="deployment-grid">
           <label className="full">对话端点
@@ -160,6 +159,6 @@ export default function AiSettings({onSaved}: {onSaved: () => void}) {
       </fieldset> : !error && <p className="settings-note" role="status">正在读取 AI 设置</p>}
       {error && <p className="form-error" role="alert">{error} {!record && <button className="secondary"
         type="button" onClick={() => setAttempt(value => value + 1)}>重新加载</button>}</p>}
-    </section>
+    </SettingsCard>
   </form>
 }

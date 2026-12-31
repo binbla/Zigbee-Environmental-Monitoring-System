@@ -1,0 +1,12 @@
+* [33m39c298f[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m .
+[31m|[m * [33m702f8d4[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Merge pull request #1 from binbla/copilot/fix-failing-github-actions-job
+[31m|[m[31m/[m[33m|[m 
+[31m|[m * [33mb9491ad[m[33m ([m[1;31morigin/copilot/fix-failing-github-actions-job[m[33m)[m Fix release tag version validation
+[31m|[m * [33m5f2b501[m Initial plan
+* [33m|[m [33mdb0c11c[m[33m ([m[1;33mtag: [m[1;33mv1.10.1[m[33m)[m 修复小问题
+[33m|[m[33m/[m  
+* [33m35d150a[m[33m ([m[1;33mtag: [m[1;33mv1.10.0[m[33m)[m 补充版本变更
+* [33m5cd8169[m 平均曲线
+* [33m92a8342[m 同步版本
+* [33mfd19ea4[m[33m ([m[1;33mtag: [m[1;33mv1.9.0[m[33m)[m 同步版本
+* [33mf1f701a[m 新增LLM助手模块

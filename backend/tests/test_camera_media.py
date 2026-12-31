@@ -43,3 +43,20 @@ def test_recordings_only_completed_and_pruned(tmp_path):
     assert not (directory / name).exists()
     assert not LIVE_NAME.fullmatch('../playlist.m3u8')
     assert not RECORD_NAME.fullmatch('../' + name)
+
+
+def test_streams_share_and_release_independently(tmp_path):
+    manager = CameraMedia(tmp_path)
+    row = {'id': 1, 'enabled': True}
+    processes = [Process(), Process()]
+    with patch('zems.web.camera_access.live_source', side_effect=lambda r, c, s: f'rtsp://example/{c}/{s}', create=True), patch('zems.web.camera_media.subprocess.Popen', side_effect=processes):
+        assert not manager.start_stream(row, '1', 'main', 'a')
+        assert not manager.start_stream(row, '1', 'main', 'b')
+        assert not manager.start_stream(row, '2', 'sub', 'c')
+        manager.release_stream((1, '1', 'main'), 'a')
+        assert processes[0].poll() is None
+        manager.release_stream((1, '1', 'main'), 'b')
+        assert processes[0].poll() == 0
+        assert processes[1].poll() is None
+        manager.close()
+        assert processes[1].poll() == 0

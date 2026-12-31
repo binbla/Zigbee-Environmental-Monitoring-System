@@ -45,6 +45,30 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+.camera-channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  margin: 10px 0;
+}
+.camera-channel {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.camera-channel select {
+  padding: 5px 8px;
+  border: 1px solid var(--strong-rule);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.camera-channel .camera-actions { align-items: center }
+.camera-stream-label { font-size: 12px; color: var(--muted) }
 .camera-settings {
   margin-bottom: 16px;
 }
@@ -69,6 +93,30 @@
   display: grid;
   gap: 6px;
 }
+.camera-config-channels {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.camera-form-actions { justify-content: flex-end }
+.camera-config-channel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.camera-config-channel .camera-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)) }
+.camera-stream-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.camera-stream-field .camera-check {
+  display: flex;
+}
 .camera-fields select {
   border: 1px solid var(--strong-rule);
   background: var(--bg);
@@ -81,6 +129,50 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.camera-settings-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.camera-settings .camera-check input[type="checkbox"] {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--dim);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.camera-settings .camera-check input[type="checkbox"]:checked {
+  background: var(--lime-strong);
+  border-color: var(--lime-strong);
+}
+.camera-settings .camera-check input[type="checkbox"]:checked::before {
+  content: '';
+  width: 4px;
+  height: 8px;
+  border: solid #1b2914;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.camera-settings .camera-flag {
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.camera-flag:has(:checked) {
+  background: var(--lime-soft);
+  color: var(--lime);
+}
+.camera-flag:has(:disabled) {
+  opacity: .6;
+  cursor: default;
 }
 .camera-settings-heading,
 .camera-settings-row {
@@ -126,6 +218,6 @@
     flex-wrap: wrap;
   }
   .camera-expand {
-    flex-basis: calc(100% - 60px);
+    flex-basis: 100%;
   }
 }

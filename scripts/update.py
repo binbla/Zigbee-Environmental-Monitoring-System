@@ -17,9 +17,10 @@ RELEASES = "https://github.com/binbla/Zigbee-Environmental-Monitoring-System/rel
 ROOT = Path.home() / ".local/share/zems"
 BIN = Path.home() / ".local/bin/zems"
 UNITS = ("zems-web.service", "zems-ingest.service", "zems-clean.timer")
-FILES = (".venv", "backend", "frontend", "docs", "README.md", "uninstall.sh",
+FILES = (".venv", "backend", "frontend", "doc", "README.md", "uninstall.sh",
          "update.sh", "update.py", "configs/systemd", "configs/alembic.ini",
-         "configs/README.md", "configs/secrets.env.example", ".launcher.sha256")
+         "configs/secrets.env.example", ".launcher.sha256")
+RETIRED_FILES = ("docs", "configs/README.md")
 
 
 def version(value):
@@ -147,14 +148,15 @@ def replace(stage, managed, migration):
     try:
         if managed:
             systemctl("stop", "zems.target")
-        for item in (*FILES, "zems"):
+        for item in (*FILES, *RETIRED_FILES, "zems"):
             dest = BIN if item == "zems" else ROOT / item
             old = backup / item
             old.parent.mkdir(parents=True, exist_ok=True)
             if dest.exists():
                 dest.rename(old)
             changed.append((dest, old))
-            (stage / item).rename(dest)
+            if item not in RETIRED_FILES:
+                (stage / item).rename(dest)
         if migration:
             migrating = True
             run(BIN, "migrate")

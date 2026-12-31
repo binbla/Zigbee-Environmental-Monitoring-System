@@ -19,6 +19,10 @@
 | 样式、显示格式和主题 | 无 | styles.css、components/room/room.css、format.ts、main.tsx |
 | 构建和部署 | scripts/launcher.c、build-release.sh、install.sh、uninstall.sh | configs/frontend、frontend/package.json |
 
+## 前端组件与样式
+
+`frontend/src/styles.css` 定义主题变量和全站公共样式。设置页用 `pages/SettingsCard.tsx` 定义标准卡片标题与内容结构，`pages/settings.css` 管理设置区控件和布局。摄像头和空间视图的专属样式跟随各自模块。
+
 ## 独立使用空间视图
 
 从 frontend/src 下的业务页面导入 spatial 公共入口。最小示例只需房间和物件，组件内部不请求 API，也不订阅 WebSocket。
@@ -44,7 +48,7 @@ export function Assets({open}: {open: (id: string) => void}) {
 
 Paho 建立 MQTT 5 持久会话，以 QoS 1 订阅 base_topic/#。单个采集器按包处理，每条消息用一个 SQLAlchemy Core 事务。断开后按 1–30 秒退避。QoS 1 提交后 ACK，事务异常时断开等重投。只有 DUP 标记、会话代次、packet_id 和摘要匹配才跳过。QoS 0 发布遇到断线仍可能丢失。同值连续上报保留。
 
-设备 Topic 可用 IEEE 或清单中的唯一别名。解析 UTF-8 JSON，拒绝超过 1 MiB、重复键、非有限值与过深结构。采集器每次连接 Broker 时从 metric_catalog 加载定义。temperature_epN 对应 msTemperatureMeasurement，范围 −40 到 125 °C。humidity_epN 对应 msRelativeHumidity，范围 0 到 100 % RH。co2_epN 对应 msCO2，按 ppm 接收。Cluster 信息取自 Bridge 清单，转换后的 JSON 字段表达测量含义。get、set 与不支持的管理消息被排除。Bridge 接收 devices、state、info、health、event 和允许的 response 摘要，过滤凭据与网络备份。详情见[数据库设计](database.md)。
+设备 Topic 可用 IEEE 或清单中的唯一别名。解析 UTF-8 JSON，拒绝超过 1 MiB、重复键、非有限值与过深结构。采集器每次连接 Broker 时从 metric_catalog 加载定义。temperature_epN 对应 msTemperatureMeasurement，范围 −40 到 125 °C。humidity_epN 对应 msRelativeHumidity，范围 0 到 100 % RH。co2_epN 对应 msCO2，按 ppm 接收。Cluster 信息取自 Bridge 清单，转换后的 JSON 字段表达测量含义。get、set 与不支持的管理消息被排除。Bridge 接收 devices、state、info、health、event 和允许的 response 摘要，过滤凭据与网络备份。详情见[数据库设计](developer-guide.md)。
 
 设备在线推断先看 Bridge，Bridge 未在线时返回 unknown。在线时默认优先使用（ZEMS_PREFER_AVAILABILITY）不早于最近通信的 availability，否则按 ZEMS_DEVICE_OFFLINE_SECONDS（默认 90 秒）的通信窗口判断。环境均值仅使用在线、活动、ZEMS_METRIC_STALE_SECONDS（默认 90 秒）内的非 retained 有效读数（明确上报按观测时间，未验证快照按接收时间）。新设备没有可靠状态时保留未知。
 
@@ -160,23 +164,102 @@ AI 管理设置通过 `GET/PUT /api/v1/ai/settings` 提供，需管理员登录�
 
 新工具使用只读一致性事务，SQL 语句设置 4 秒超时。模型最多收到单工具 16 KiB、每条消息所有工具合计 32 KiB 的 UTF-8 结果。超限返回结构化错误，模型可缩小范围后重查。查询先由 PostgreSQL 聚合，不把原始历史明细传给模型。趋势结果使用 `bucket_columns` 对应紧凑数据行。工具调用达到轮次上限时，最后一轮关闭工具调用，由模型基于已获取的数据总结并注明未完成的检查。
 
-### 本机登录截图
+## 开发辅助工具
 
-安装 Python `httpx`、系统 Chromium 和匹配的 `chromedriver`，启动本机控制台及后端。脚本读取 `~/.config/zems-dev/web-admin-password`（应为 0600），使用正常登录与登出接口，不修改认证配置：
+安装 Python `httpx`、系统 Chromium 和匹配的 `chromedriver`，启动本机控制台及后端。脚本读取 `~/.config/zems-dev/web-admin-password`（应为 0600），通过正式登录接口建立会话，截图后登出。工具目录只随源码提供：
 
 ```bash
-.venv/bin/python scripts/dev-screenshot.py --output /tmp/zems-desktop.png --path /settings --wait-for '#ai-settings-heading'
-.venv/bin/python scripts/dev-screenshot.py --port 8765 --device mobile --output /tmp/zems-mobile.png
+.venv/bin/python tools/agent/dev-screenshot.py --output /tmp/zems-desktop.png --path /settings --wait-for '#ai-settings-heading'
+.venv/bin/python tools/agent/dev-screenshot.py --port 8765 --device mobile --output /tmp/zems-mobile.png
 ```
 
 仅支持 `127.0.0.1:5173` 或 `127.0.0.1:8765`；可用 `--username`、`--password-file`、`--timeout` 调整账号、凭据文件和等待时间。截图可能包含敏感页面数据，请妥善保管。
 
-## RTSP 摄像头
+## 摄像头模块
 
-管理员在「系统设置 → 摄像头管理」填写名称、描述、厂商、型号和布局绑定位置。RTSP 访问设置包括协议、地址、端口、用户、密码和资源路径，资源路径可写成 `stream1&channel=1` 或 `/stream1&channel=1`，系统会自动补上缺失的前导斜杠并保留原有参数。RTSP 默认端口 554，RTSPS 默认端口 322。已有完整 RTSP 地址会拆分为这些字段，密码不会回显。编辑时密码留空保留原值，输入新密码则覆盖。更换访问目标时需填入新密码。
+`web/cameras.py` 管理设备和通道配置，`web/camera_access.py` 处理资源路径和 RTSP 凭据，`web/camera_media.py` 管理同源 HLS 与录像。迁移 0009 将原 RTSP 路径设为通道 1 的主码流，保留设备级录像来源。直播进程按设备、通道和码流隔离。同一路直播使用租约共享，最后一个观看者释放后进程结束。
 
-首页和管理列表可直接打开摄像头后台。默认管理地址为 `http://<摄像头地址>:80`，可覆盖为完整 HTTP 或 HTTPS URL。打开管理页的设备需要能直达该地址，ZEMS 的媒体中转用于直播。执行 `uv run zems migrate` 部署新的管理地址字段，旧摄像头配置自动沿用。
+前端模块位于 `frontend/src/modules/Cameras/`。入口分别导出首页预览和设置表单，共用类型和 API 请求。配置和操作入口见[用户指南](user-guide.md#rtsp-摄像头)。
 
-在 ZEMS 主机安装带 libx264 的 FFmpeg，并确保主机能访问摄像头 RTSP 端口。首页点击播放后，服务端以 TCP 拉取 RTSP 并转成同源 HLS。浏览器只需要能访问 ZEMS。默认转码最高 1280×720、15 帧/秒，视频目标码率约 1.2 Mbps，无音轨。最多四路按需直播，空闲约 60 秒后停止。直播有数秒缓冲。
+## 数据库设计
 
-录像默认关闭。管理员开启某台摄像头的录像后，Web 服务持续采集并按约 60 秒切分 MP4，首页可查看最近的已完成分段。单个 Web 实例最多八路录像。默认写入安装目录的 `data/cameras`，可在 `configs/zems.env` 设置 `ZEMS_CAMERA_STORAGE_DIR` 指向专用磁盘上的私有目录。完成的录像按七天和约 10 GiB 的总量滚动清理，正在写入的分段不计入软上限。使用多进程或多台 Web 实例时，录像和媒体目录需要专用单实例或独立协调。删除配置立即撤销其媒体访问，历史文件由保留策略清理。备份或复用媒体目录时应与对应数据库一起管理。
+### 从一个 MQTT 包到两条时间序列
+
+假设 `zigbee2mqtt/0x1051dbfffe68f4ef` 发布 `{"temperature_ep1":23.7,"humidity_ep1":46.2}`。程序按 IEEE 定位 Device，将 EP1 解码为 Bus 0，创建或复用一个 Channel 和一个活动 Sensor。该 Sensor 下的两个 Metric 各有自己的单位、范围、最新值、时间序列与统计。普通有效发布写两行历史。整个过程共用一个数据库事务。
+
+```text
+devices ──< channels ──< sensors ──< sensor_metrics ──< measurements
+                                            └────────< metric_latest
+zigbee_registry  ··· ieee_address ··· devices
+room_layouts.layout.probes[] ··· channel_id ··· channels
+users ──< web_sessions            mqtt_sessions ──< mqtt_receipts
+```
+
+实线表示外键，点线表示业务关联。表定义见源码 backend/zems/models.py，实际建表由 backend/migrations/versions/ 管理。时间均为带时区的 PostgreSQL 时间戳，应用连接使用 UTC，界面按浏览器时区呈现。业务数字主键采用 bigint identity。
+
+### 表与约束
+
+| 表 | 键与字段 | 目的 |
+| --- | --- | --- |
+| devices | id，唯一 ieee_address，name，manufacturer，model，discovered_at，last_received_at，bridge_seen_at，archived_at | IEEE 定位设备，业务名称独立维护。归档设备从总览排除。在线状态由查询推导。 |
+| channels | id，device_id，channel_id，name，description | 同设备内总线编号 0–6 唯一。**channels.id 是行主键，channels.channel_id 是 Bus 编号**。 |
+| sensors | id，device_id，channel_id，endpoint_id，name，discovered_at，retired_at | channel_id 指向 channels.id。复合外键保证同设备。部分唯一索引 uq_active_endpoint 只约束未退役的设备和 Endpoint 组合。 |
+| metric_catalog | key 主键，label、description、cluster、unit、minimum、maximum、scale_min、scale_max、decimals、expected_interval_seconds、heat_model、sort_order | 每种数值指标一行。key 对应 MQTT 属性的 _epN 前缀，cluster 用于清单发现，sensor_metrics.measurement_type 外键指向 key。 |
+| sensor_metrics | id，sensor_id，measurement_type，unit，minimum，maximum，expected_interval_seconds | 每个 Sensor 和类型唯一。正常范围用于过滤，预期间隔用于缺失率。 |
+| measurements | 主键 (id, observed_at)，metric_id，sensor_id，device_id，channel_id，value，sampled_at，bridge_seen_at，received_at，quality，time_source，topic | 统一按 observed_at 范围分区。两组复合外键保证冗余的查询维度一致，无原始整包列。 |
+| metric_latest | 主键 (metric_id, quality)，value，observed_at，received_at | 仅当观察和接收时间元组不倒退时更新。查询优先取非 retained 的最新值。 |
+| zigbee_registry | ieee_address 主键，alias 索引，registered，details JSONB，updated_at | Bridge 清单和已确认能力。清单不再列出时标记未登记，保留业务历史。 |
+| source_state | 主键 (subject, kind)，value JSONB，received_at，retained | Bridge 状态、选定配置、设备可用性、链路与 OTA 最近状态。 |
+| source_events | id，received_at 索引，kind，subject，topic，value JSONB | 保存筛选后的来源事件和变化记录。 |
+| mqtt_sessions | client_id 主键，generation UUID | Broker 会话恢复时复用代次，丢失会话时创建新代次。 |
+| mqtt_receipts | 主键 (client_id, packet_id)，generation，digest | 主题和载荷的 SHA-256 摘要辅助判定 QoS 重投。新一代会话清除旧回执。 |
+| pending_alias_messages | id，alias 索引，topic，received_at，retained，value JSONB | 未解析别名的候选消息，最多 512 条。只重放两分钟内的候选。 |
+| users | id，唯一 username，password_hash，role，enabled | Argon2id 密码哈希，角色 admin / viewer，可禁用。 |
+| web_sessions | token_digest 主键，user_id，expires_at 索引 | 只存令牌摘要，删除用户级联移除会话，成功登录时清理过期会话。 |
+| room_layouts | slug 主键，revision，layout JSONB，source TEXT 可空，updated_at | main 保存当前布局。接口验证绑定存在性，revision 用于乐观锁，只保存当前版本。 |
+| alembic_version | version_num | Alembic 迁移游标，ZEMS 要求独立数据库或独占 schema。 |
+
+Endpoint 范围 1–224。计算 `bus = (endpoint - 1) >> 5`，例如 EP32 属于 0，EP33 属于 1。低五位是临时枚举序号，数据库不存其物理映射。已完成 Interview 的 ZEMS-ZED 清单出现 Endpoint 消失或支持的指标集合变化时，旧记录退役，新实例可继续使用相同 Endpoint。仅交换两颗同规格探头无法从相同的 Cluster 集合推断，需人工复核。
+
+### 时间、质量和保留
+
+- received_at 是后端收包时间。bridge_seen_at 来自合法 last_seen，支持带时区的 ISO 时间或 Unix 毫秒。sampled_at 留空，因为当前没有独立采样时间。
+- snapshot_unverified 使用 received_at 作为 observed_at，time_source 为 received。同包的另一字段可能是缓存。reported 模式通过上游缓存检查后，若有有效 last_seen，使用 bridge_seen，否则仍按 received。retained_snapshot 只更新当前值。
+- measurements 的每个 UTC 月分区有 (metric_id / sensor_id / device_id / channel_id, observed_at DESC, id) 四条独立索引及 observed_at 清理索引。维护预创建上月、当月和次月分区。保留期内的更早补报会按需建分区。时间条件直接约束 observed_at，便于分区裁剪。旧空分区不会自动删除。
+- ZEMS_RETENTION_DAYS 默认 7，每天按 24 小时滚动计算。采集拒绝越界旧测量，查询立即裁剪时间窗。清理按 observed_at 删除 measurements 和 metric_latest，按 received_at 删除 source_events 及 availability、bridge_health、linkquality、ota 四类 source_state。登记、布局、账号、协议会话与 Bridge 基础状态有独立生命周期。
+- 定时器每分钟执行 DELETE，数据库停机、用户服务退出或任务失败会延迟物理清理。启动维护时补清。磁盘占用还受 PostgreSQL VACUUM、WAL 和外部备份影响。容量可按每秒实际入库行数乘以保留天数和 86400 估算，另计索引。监控长事务、死元组和清理耗时。
+
+### 常用只读 SQL
+
+```sql
+SELECT d.ieee_address, c.channel_id AS bus, s.id AS sensor_id,
+       s.endpoint_id, m.measurement_type, m.unit, l.quality, l.value, l.received_at
+FROM devices d JOIN channels c ON c.device_id=d.id
+JOIN sensors s ON s.channel_id=c.id
+JOIN sensor_metrics m ON m.sensor_id=s.id
+LEFT JOIN metric_latest l ON l.metric_id=m.id
+WHERE s.retired_at IS NULL AND d.archived_at IS NULL
+ORDER BY d.id, c.channel_id, s.endpoint_id, m.id, l.quality;
+
+SELECT quality, time_source, count(*), min(observed_at), max(received_at)
+FROM measurements GROUP BY quality, time_source;
+
+-- 默认 7 天，按部署配置替换小时数
+SELECT count(*) AS overdue FROM measurements
+WHERE observed_at < now() - interval '168 hours';
+
+SELECT relid::regclass, pg_size_pretty(pg_total_relation_size(relid))
+FROM pg_partition_tree('measurements') WHERE isleaf;
+```
+
+### 迁移约定
+
+0001 建采集结构，0002 增保留索引，0003 加账号、会话和事务通知，0004 加空间布局，0005 引入指标目录和外键，0006 为 room_layouts 增加可空的 JSONC 原文，原有 JSONB 保持不变。修改模型后在临时库执行下列命令，审查生成脚本，尤其是分区、触发器、部分索引和降级数据损失。已发布迁移保持不变。
+
+```bash
+uv run alembic -c configs/alembic.ini revision --autogenerate -m 'describe change'
+uv run zems migrate
+uv run alembic -c configs/alembic.ini check
+```
+
+迁移过滤自动创建的 measurements_ 月表。迁移与采集写事务使用相同的事务级 advisory lock 72461182。外部连接池要让 LISTEN 会话持有固定连接。迁移前备份，生产库不要用 downgrade 测试回滚。

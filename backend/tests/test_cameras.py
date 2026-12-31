@@ -126,3 +126,31 @@ def test_accept_camera_resource_with_optional_leading_slash(resource):
     source = cameras.validate({"name": "Camera", "access": access})["rtsp_url"]
     assert source == "rtsp://username:example@192.168.200.200:554/stream1&channel=1"
     assert cameras.camera_access.parse(source)["resource"] == "/stream1&channel=1"
+
+
+def test_channels_validation_visibility_and_live_source():
+    access = {"scheme": "rtsp", "host": "camera.local", "port": 554, "username": "u", "password": "p"}
+    channels = [{"id": "2", "name": "Door", "streams": [
+        {"id": "sub", "resource_path": "sub&x=1"},
+        {"id": "main", "resource_path": "main?x=1&y=2"}]}]
+    data = cameras.validate({"name": "x", "access": access, "channels": channels})
+    assert data["rtsp_url"] == "rtsp://u:p@camera.local:554/main?x=1&y=2"
+    row = {"rtsp_url": data["rtsp_url"], "channels": data["channels"]}
+    assert cameras.camera_access.live_source(row, "2", "sub") == "rtsp://u:p@camera.local:554/sub&x=1"
+    assert cameras.camera_access.live_source(row, "1", "main") is None
+    assert "resource_path" not in str(cameras.public(row))
+    assert "resource_path" in str(cameras.public(row, True))
+    assert "u:p@" not in str(cameras.public(row, True))
+    for path in ("rtsp://evil/a", "//evil/a", "/bad#fragment"):
+        bad = [{"id": "1", "name": "x", "streams": [{"id": "main", "resource_path": path}]}]
+        with pytest.raises(Exception):
+            cameras.validate({"name": "x", "channels": bad})
+    with pytest.raises(Exception):
+        cameras.validate({"name": "x", "channels": channels * 2})
+
+
+def test_access_without_resource_preserves_recording_source():
+    old = "rtsp://u:p@camera.local:554/record?x=1"
+    access = {"scheme": "rtsp", "host": "camera.local", "port": 554, "username": "u"}
+    channels = [{"id": "1", "name": "x", "streams": [{"id": "main", "resource_path": "/live"}]}]
+    assert cameras.validate({"name": "x", "access": access, "channels": channels}, old)["rtsp_url"] == old

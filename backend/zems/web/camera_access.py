@@ -37,11 +37,7 @@ def assemble(value, old):
         if not re.fullmatch(r'[A-Za-z0-9._-]+', host):
             raise ValueError()
         authority = host
-    resource = value['resource']
-    if '#' in resource or any(ord(c) < 32 or ord(c) == 127 or c.isspace() for c in resource):
-        raise ValueError()
-    if resource and not resource.startswith(('/', '?')):
-        resource = '/' + resource
+    resource = normalize_resource(value.get('resource', ''))
     password = value.get('password')
     if not password and previous and previous['has_password']:
         old_host = previous['host']
@@ -78,3 +74,27 @@ def default_management(access):
         return None
     host = access['host']
     return 'http://' + (f'[{host}]' if ':' in host else host) + ':80'
+
+
+def normalize_resource(resource):
+    if ('#' in resource or '://' in resource or resource.startswith('//')
+            or any(ord(c) < 32 or ord(c) == 127 or c.isspace() for c in resource)):
+        raise ValueError('invalid resource')
+    return '/' + resource if resource and not resource.startswith(('/', '?')) else resource
+
+
+def live_source(row, channel_id, stream_id):
+    source = row.get('rtsp_url')
+    if not parse(source):
+        return None
+    for channel in row.get('channels', []):
+        if channel['id'] == channel_id:
+            for stream in channel['streams']:
+                if stream['id'] == stream_id:
+                    try:
+                        resource = normalize_resource(stream['resource_path'])
+                        p = urlsplit(source)
+                        return p.scheme + '://' + p.netloc + resource
+                    except (ValueError, KeyError, TypeError):
+                        return None
+    return None

@@ -23,8 +23,40 @@ class AccessInput(BaseModel):
     host: str = Field(min_length=1, max_length=253)
     port: int = Field(ge=1, le=65535)
     username: str = Field(max_length=1024)
-    resource: str = Field(max_length=4096)
+    resource: str = Field(default="", max_length=4096)
     password: str | None = Field(default=None, max_length=1024)
+
+
+class StreamInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: Literal["main", "sub"]
+    resource_path: str = Field(max_length=4096)
+
+    @field_validator("resource_path")
+    @classmethod
+    def valid_resource(cls, value):
+        return camera_access.normalize_resource(value)
+
+
+class ChannelInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: str
+    name: str = Field(min_length=1, max_length=200)
+    streams: list[StreamInput] = Field(min_length=1, max_length=2)
+
+    @field_validator("id")
+    @classmethod
+    def valid_id(cls, value):
+        if value not in {str(i) for i in range(1, 17)}:
+            raise ValueError("invalid channel id")
+        return value
+
+    @field_validator("streams")
+    @classmethod
+    def unique_streams(cls, value):
+        if len({s.id for s in value}) != len(value):
+            raise ValueError("duplicate stream")
+        return value
 
 
 class CameraInput(BaseModel):
@@ -40,6 +72,14 @@ class CameraInput(BaseModel):
     rtsp_url: str | None = Field(default=None, max_length=4096)
     management_url: str | None = Field(default=None, max_length=4096)
     access: AccessInput | None = None
+    channels: list[ChannelInput] = Field(default_factory=list, max_length=16)
+
+    @field_validator("channels")
+    @classmethod
+    def unique_channels(cls, value):
+        if len({c.id for c in value}) != len(value):
+            raise ValueError("duplicate channel")
+        return value
 
     @field_validator("management_url")
     @classmethod
@@ -67,13 +107,15 @@ def get_camera(connection, id):
 
 
 def camera_sources(connection):
-    columns = (m.cameras.c.id, m.cameras.c.enabled, m.cameras.c.recording_enabled, m.cameras.c.rtsp_url)
+    columns = (m.cameras.c.id, m.cameras.c.enabled, m.cameras.c.recording_enabled, m.cameras.c.rtsp_url, m.cameras.c.channels)
     return connection.execute(sa.select(*columns).order_by(m.cameras.c.id)).mappings().all()
 
 
 def public(row, is_admin=False):
     result = dict(row)
     source = result.pop("rtsp_url")
+    if "channels" in result and not is_admin:
+        result["channels"] = [{"id": c["id"], "name": c["name"], "streams": [{"id": s["id"]} for s in c["streams"]]} for c in result["channels"]]
     access = camera_access.parse(source)
     override = result.pop("management_url", None)
     result["source_configured"] = bool(source)
@@ -107,7 +149,17 @@ def validate(data, old=None):
         parsed = CameraInput.model_validate(data).model_dump()
         access = parsed.pop("access")
         if "access" in data:
+            if access is not None and "resource" not in data["access"]:
+                previous = camera_access.parse(old)
+                if previous:
+                    access["resource"] = previous["resource"]
+                elif parsed["channels"]:
+                    streams = parsed["channels"][0]["streams"]
+                    access["resource"] = next((s["resource_path"] for s in streams if s["id"] == "main"), streams[0]["resource_path"])
             parsed["rtsp_url"] = camera_access.assemble(access, old)
+        if "channels" not in data and parsed["rtsp_url"]:
+            resource = camera_access.parse(parsed["rtsp_url"])["resource"]
+            parsed["channels"] = [{"id": "1", "name": "通道 1", "streams": [{"id": "main", "resource_path": resource}]}]
         return parsed
     except camera_access.PasswordTargetChanged:
         raise HTTPException(422, "连接目标已更改，请输入新密码") from None
@@ -167,6 +219,16 @@ def update_camera(camera_id: int, request: Request, changes=Depends(body_data)):
         if "access" in changes:
             original.pop("rtsp_url")
         data = validate({**original, **changes}, row["rtsp_url"])
+        if "channels" not in changes and row["rtsp_url"] != data["rtsp_url"]:
+            previous = camera_access.parse(row["rtsp_url"])
+            updated = camera_access.parse(data["rtsp_url"])
+            if previous and updated:
+                # Legacy editors can change the resource of the migrated channel 1/main.
+                for channel in data["channels"]:
+                    if channel["id"] == "1":
+                        for stream in channel["streams"]:
+                            if stream["id"] == "main" and stream["resource_path"] == previous["resource"]:
+                                stream["resource_path"] = updated["resource"]
         check(connection, data, camera_id)
         result = connection.execute(m.cameras.update().where(m.cameras.c.id == camera_id).values(
             **data, updated_at=sa.func.now()).returning(m.cameras)).mappings().one()

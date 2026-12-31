@@ -18,7 +18,7 @@ npm --prefix frontend run build
 cp -R frontend/dist "$out/frontend/"
 cp backend/migrations/{env.py,script.py.mako} "$out/backend/migrations/"
 cp backend/migrations/versions/*.py "$out/backend/migrations/versions/"
-cp -R configs/{README.md,room.jsonc,alembic.ini,zems.env,secrets.env.example,systemd} "$out/configs/"
+cp -R configs/{room.jsonc,alembic.ini,zems.env,secrets.env.example,systemd} "$out/configs/"
 # Channel IDs belong to the source database only.
 uv run --locked python - "$out/configs/room.jsonc" <<'PYTHON'
 from pathlib import Path
@@ -34,8 +34,8 @@ path.write_text("// ZEMS 房间布局，单位为米。channel_id 为 null 表�
                 + layout.model_dump_json(indent=2) + "\n", encoding="utf-8")
 PYTHON
 cp scripts/{install,uninstall,update}.sh scripts/update.py README.md "$out/"
-mkdir -p "$out/docs"
-cp docs/{development,database,room-layout,deployment}.md "$out/docs/"
+mkdir -p "$out/doc"
+cp doc/{user-guide,developer-guide}.md "$out/doc/"
 cc -Wall -Wextra -Werror -O2 -static -s scripts/launcher.c -o "$out/zems"
 uv export --locked --no-dev --no-emit-project --no-header >"$out/requirements.txt"
 mkdir "$stage/source"

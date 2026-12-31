@@ -21,7 +21,8 @@ createdb -h "$tmp" -p 55439 zems_test
 query() { psql -X -h "$tmp" -p 55439 -d zems_test -Atc "$1"; }
 tar xf "$archive" -C "$tmp/release"
 cd "$tmp"/release/zems-*
-[[ ! -e configs/secrets.env && -s frontend/dist/index.html && -s docs/database.md ]]
+[[ ! -e configs/secrets.env && -s frontend/dist/index.html && -s README.md && -s doc/user-guide.md && -s doc/developer-guide.md && ! -e configs/README.md && ! -e docs ]]
+[[ ! -e tools ]]
 [[ -s configs/room.jsonc ]]
 if grep -Eq '"channel_id"[[:space:]]*:[[:space:]]*[0-9]' configs/room.jsonc; then exit 1; fi
 printf "ZEMS_DATABASE_URL='postgresql+psycopg:///zems_test?host=%s&port=55439'\n" "$tmp" >configs/secrets.env

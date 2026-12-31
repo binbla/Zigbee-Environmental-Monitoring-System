@@ -34,7 +34,7 @@ else
     echo "配置已保留在 $root/configs"
 fi
 cd "$HOME"
-rm -rf -- "$root"/{.venv,python,python-bin,backend,frontend,docs}
+rm -rf -- "$root"/{.venv,python,python-bin,backend,frontend,docs,doc}
 rm -f -- "$root"/{.zems-installed,.launcher.sha256,README.md,uninstall.sh,update.sh,update.py}
 rmdir "$root" 2>/dev/null || true
 echo '卸载完成，外部 PostgreSQL 服务、MQTT 与 uv 未改动。'
